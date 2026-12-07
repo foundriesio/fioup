@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/foundriesio/composeapp/test/fixtures"
 	"github.com/foundriesio/fioconfig/transport"
 )
 
@@ -143,7 +142,9 @@ func TestUpdateThroughProxy_InvalidProxyURL(t *testing.T) {
 }
 
 func TestUpdateThroughProxy_FetchApps(t *testing.T) {
-	srv, err := NewServer(filepath.Join(fixtures.AppStoreRoot, "blobs", "sha256"))
+	// STOREROOT is the store composectl is built with and pulls the app into,
+	// see test/docker/Dockerfile; fixtures.AppStoreRoot is composeapp's own test store.
+	srv, err := NewServer(filepath.Join(os.Getenv("STOREROOT"), "blobs", "sha256"))
 	checkErr(t, err)
 	err = srv.Start()
 	checkErr(t, err)
