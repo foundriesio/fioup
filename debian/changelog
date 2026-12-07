@@ -1,3 +1,13 @@
+fioup (1.5.0) unstable; urgency=medium
+
+  [ Mike Sul ]
+  * chores: bump composeapp c8e23b9
+  * ci: bump golangci-lint to v2.15.0
+  * test(docker): set publisher dockerd env vars
+  * test(proxy): serve blobs from composectl store
+
+ -- Foundries CI Bot <bot@foundries.io>  Mon, 07 Dec 2026 16:14:32 +0000
+
 fioup (1.4.0) unstable; urgency=medium
 
   [ Mike Sul ]
