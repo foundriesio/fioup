@@ -6,13 +6,30 @@ services:
       - ${REG_DIR}/config.yml:/etc/distribution/config.yml
 
   dockerd:
-    image: docker:26.1.4-dind
-    command: ["dockerd", "-H", "unix:///var/run/docker/docker.sock"]
+    image: fioup-test-dockerd:29.7.2
+    build:
+      context: ${FIOUP_DOCKER_DIR}/dockerd
+    command: ["dockerd", "-H", "unix:///var/run/docker/docker.sock",
+              "--feature", "containerd-snapshotter=${CONTAINERD_SNAPSHOTTER}"]
     volumes:
       - ${DOCKER_DATA_ROOT}:/var/lib/docker
       - docker-runtime:/var/run/docker
       - ${REG_DIR}/daemon.json:/etc/docker/daemon.json:ro
       - ${SOTA_DIR}:/var/sota
+    privileged: true
+
+  # Plays the role of the FoundriesFactory CI when tests publish apps: test images are pulled into it
+  # and the layer sizes are read from its overlay2 store, whatever image store the dockerd above uses.
+  dockerd-publisher:
+    image: fioup-test-dockerd:29.7.2
+    build:
+      context: ${FIOUP_DOCKER_DIR}/dockerd
+    command: ["dockerd", "-H", "unix:///var/run/docker-publisher/docker.sock",
+              "--feature", "containerd-snapshotter=false"]
+    volumes:
+      - publisher-runtime:/var/run/docker-publisher
+      - publisher-data:/var/lib/docker
+      - ${REG_DIR}/daemon.json:/etc/docker/daemon.json:ro
     privileged: true
 
   fioup-e2e-test:
@@ -34,6 +51,8 @@ services:
         - ${ETC_SOTA_DIR}:/etc/sota/conf.d
         - ${DOCKER_DATA_ROOT}:/var/lib/docker
         - docker-runtime:/var/run/docker
+        - publisher-runtime:/var/run/docker-publisher
+        - publisher-data:/var/lib/docker-publisher:ro
         - ${HOME_DIR}:/home/dev
       working_dir: "${PWD}"
       hostname: device
@@ -44,13 +63,17 @@ services:
         - DEVICE_TAG=${DEVICE_TAG}
         - DOCKER_HOST=unix:///var/run/docker/docker.sock
         - COMPOSECTL_EXE=/usr/bin/composectl
-        # composeapp's test fixtures publish apps through these; fioup has one dockerd
-        - PUBLISHER_DOCKER_HOST=unix:///var/run/docker/docker.sock
-        - PUBLISHER_DOCKER_DATA_ROOT=/var/lib/docker
+        # composeapp's test fixtures publish apps through the publisher dockerd, which stays on
+        # overlay2 whatever image store the device dockerd uses
+        - PUBLISHER_DOCKER_HOST=unix:///var/run/docker-publisher/docker.sock
+        - PUBLISHER_DOCKER_DATA_ROOT=/var/lib/docker-publisher
       depends_on:
       - registry
       - dockerd
+      - dockerd-publisher
       networks: {}
 
 volumes:
   docker-runtime:
+  publisher-data:
+  publisher-runtime:

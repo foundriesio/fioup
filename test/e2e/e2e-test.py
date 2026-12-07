@@ -141,6 +141,9 @@ logger.info(f"  User Token: {user_token[:2] + '*' * (len(user_token) - 2)}")
 
 aklite_path = "./build/src/aktualizr-lite"
 composectl_path = "/usr/bin/composectl"
+# fioup's store, as `fioup register` configures it; the composectl of the test image defaults to
+# the store of the integration tests
+composectl_store = "/var/sota/reset-apps"
 callback_log_path = "/var/sota/callback_log.txt"
 
 # Test modes
@@ -437,7 +440,7 @@ def get_all_current_apps() -> List[str]:
         return [ app["name"] for app in target_apps[0] ]
 
 def get_running_apps():
-    sp = subprocess.run([composectl_path, "ps"], capture_output=True)
+    sp = subprocess.run([composectl_path, "--store", composectl_store, "ps"], capture_output=True)
     output_lines = sp.stdout.decode('utf-8').splitlines()
     # print(output_lines)
     running_app_names = [ l.split()[0] for l in output_lines if l.split()[1] == "(running)" ]
