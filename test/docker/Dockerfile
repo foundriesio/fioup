@@ -73,7 +73,10 @@ RUN ln -sfn ${SRC_DIR}/bin/fioup /usr/local/bin/docker-credential-fioup
 RUN ln -sfn ${SRC_DIR}/debian/fioconfig-handlers/aktualizr-toml-update /usr/share/fioconfig/handlers/aktualizr-toml-update
 
 WORKDIR /build_composeapp
-ENV STOREROOT=/var/sota/reset-apps
+# On the mount of dockerd's containerd, whose content store hardlinks the store's layers
+ENV STOREROOT=/var/lib/docker/reset-apps
 ENV COMPOSEROOT=/var/sota/compose-apps
+# Keep in step with the composeapp version in go.mod
+ARG COMPOSEAPP_VERSION=v97.0.2
 RUN git clone https://github.com/foundriesio/composeapp.git && \
-    cd composeapp && git checkout v95 && make && cp ./bin/composectl /usr/bin/
+    cd composeapp && git checkout ${COMPOSEAPP_VERSION} && make && cp ./bin/composectl /usr/bin/
