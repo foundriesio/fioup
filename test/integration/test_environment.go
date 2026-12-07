@@ -87,7 +87,7 @@ func WithProxyHandler(handler func() (*transport.HttpRes, error)) ConfigOption {
 	}
 }
 
-func createMockConfig(t *testing.T, tempDir string, options ...ConfigOption) *cfg.Config {
+func createMockConfig(t *testing.T, tempDir, storeDir string, options ...ConfigOption) *cfg.Config {
 	opts := &ConfigOptions{}
 	for _, o := range options {
 		o(opts)
@@ -127,7 +127,7 @@ primary_ecu_hardware_id = "intel-corei7-64"
 
 [storage]
 path = "%s"
-	`, tempDir, tempDir, tempDir, tempDir, tempDir, opts.ProxyAuthURL, tempDir)
+	`, tempDir, tempDir, tempDir, storeDir, tempDir, opts.ProxyAuthURL, tempDir)
 	if err := os.WriteFile(filepath.Join(tempDir, "sota.toml"), []byte(sota), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +367,7 @@ func newIntegrationTest(t *testing.T, options ...ConfigOption) *integrationTest 
 	}
 	cleanupDockerImages()
 	tempDir := t.TempDir()
-	config := createMockConfig(t, tempDir, options...)
+	config := createMockConfig(t, tempDir, newStoreDir(t), options...)
 	gwClient, err := client.NewGatewayClient(config, nil, "",
 		client.WithHttpOperations(mockHttpOperations{config: config, tempDir: tempDir, proxyHandler: opts.ProxyHandler}))
 	checkErr(t, err)
@@ -381,6 +381,23 @@ func newIntegrationTest(t *testing.T, options ...ConfigOption) *integrationTest 
 		apiOpts:            []api.UpdateOpt{api.WithTUF(false), api.WithGatewayClient(gwClient)},
 		targetsNextVersion: 352,
 	}
+}
+
+// storeParentDir is on the filesystem of dockerd's containerd: on the containerd image store an
+// install hardlinks the store's layers into containerd's content store, which fails across
+// filesystems, so the app store cannot be in t.TempDir().
+const storeParentDir = "/var/lib/docker"
+
+func newStoreDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp(storeParentDir, "fioup-it-store-")
+	checkErr(t, err)
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Logf("failed to remove the app store %s: %v", dir, err)
+		}
+	})
+	return dir
 }
 
 func execCommand(name string, args ...string) error {

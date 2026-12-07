@@ -168,7 +168,11 @@ func TestUpdateThroughProxy_FetchApps(t *testing.T) {
 
 	app := target1.Apps[0]
 	app.Pull(t)
-	defer app.Remove(t)
+	defer func() {
+		// The update leaves the app running, and composectl does not remove a running app
+		cleanupDockerImages()
+		app.Remove(t)
+	}()
 
 	it.testUpdateTo(target1, targets)
 }
