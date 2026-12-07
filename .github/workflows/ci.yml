@@ -69,7 +69,14 @@ jobs:
 
   integration-test:
     name: Standalone integration tests
+    strategy:
+      fail-fast: false
+      matrix:
+        # false - the overlay2 graphdriver, true - the containerd image store (the Docker 29 default)
+        containerd-snapshotter: [false, true]
     runs-on: ubuntu-latest
+    env:
+      CONTAINERD_SNAPSHOTTER: ${{ matrix.containerd-snapshotter }}
     steps:
       - uses: actions/checkout@v6
       - run: git config --global --add safe.directory /__w/fioup/fioup
@@ -110,6 +117,25 @@ jobs:
           test -x /usr/bin/docker-credential-fioup
           test -f /usr/share/bash-completion/completions/fioup
           test -f /lib/systemd/system/fioup.service
+          EOF
+          # Check installation on Debian with Docker's own docker-ce packages: apt must keep them
+          # instead of replacing them with Debian's docker.io
+          docker run --rm -i -v /tmp:/host-tmp debian:trixie <<EOF
+          set -ex
+
+          apt update && apt install -y ca-certificates curl
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          echo "deb [arch=\$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" > /etc/apt/sources.list.d/docker.list
+          apt update && apt install -y docker-ce docker-ce-cli docker-compose-plugin
+
+          apt install -y /host-tmp/debs/fioup_*.deb
+
+          test -x /usr/bin/fioup
+          dpkg-query -W -f '\${Status}\n' docker-ce | grep -qx 'install ok installed'
+          if dpkg-query -W -f '\${Status}\n' docker.io 2>/dev/null | grep -q 'ok installed'; then
+            echo "docker.io was installed in place of docker-ce"; exit 1
+          fi
           EOF
           # Check installation on Ubuntu
           docker run --rm -i -v /tmp:/host-tmp ubuntu:noble <<EOF
