@@ -3,8 +3,29 @@
 ## Installing Fioup
 
 ### Dependencies
-* `docker` >= 25.0.0 (`docker.io` package on Debian and Ubuntu)
+* `docker` >= 25.0.0 (`docker.io` package on Debian and Ubuntu, or `docker-ce` from Docker's own repository)
 * `docker compose` >= 2.25.0 (`docker-compose` package on Debian, `docker-compose-v2` or `docker-compose-plugin` package on Ubuntu)
+
+### Docker Image Store
+
+Fioup supports two ways in which Docker stores images:
+
+* The `overlay2` storage driver, which `docker.io` on Debian and Ubuntu uses.
+* The containerd image store with the `overlayfs` snapshotter, which
+  `docker-ce` 29 and newer uses on a fresh installation.
+
+Run `docker info --format '{{.Driver}}'` to check: it prints `overlay2` or `overlayfs`.
+The `fioup` service does not start with any other storage driver.
+
+With the containerd image store, fioup installs app images straight into
+Docker's containerd. It hard links the image layers from its app store,
+so each layer is stored only once. This requires:
+
+* Docker 29.5.2 or newer. Older versions fall back to `docker load`.
+* The app store and containerd's root directory on the same file system.
+  The app store is `pacman.reset_apps_root`, `/var/sota/reset-apps` by default,
+  and containerd's root is `/var/lib/containerd` with `docker-ce`.
+  If they are on different file systems, app installation fails.
 
 ### Official Debian Package (Recommended)
 
