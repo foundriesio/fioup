@@ -44,6 +44,9 @@ services:
         - DEVICE_TAG=${DEVICE_TAG}
         - DOCKER_HOST=unix:///var/run/docker/docker.sock
         - COMPOSECTL_EXE=/usr/bin/composectl
+        # composeapp's test fixtures publish apps through these; fioup has one dockerd
+        - PUBLISHER_DOCKER_HOST=unix:///var/run/docker/docker.sock
+        - PUBLISHER_DOCKER_DATA_ROOT=/var/lib/docker
       depends_on:
       - registry
       - dockerd
