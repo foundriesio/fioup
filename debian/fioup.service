@@ -5,8 +5,9 @@ Requires=boot-complete.target docker.service
 
 [Service]
 User=root
-# Fail if Docker storage driver is not overlay2
-ExecStartPre=/bin/sh -c 'driver=$(docker info --format "{{.Driver}}" 2>/dev/null || true); [ "$driver" = "overlay2" ]'
+# Fail unless Docker stores images with the overlay2 graphdriver or with the
+# containerd image store on the overlayfs snapshotter (the Docker 29 default)
+ExecStartPre=/bin/sh -c 'driver=$(docker info --format "{{.Driver}}" 2>/dev/null || true); [ "$driver" = "overlay2" ] || [ "$driver" = "overlayfs" ]'
 ExecStart=/usr/bin/fioup daemon
 
 [Install]

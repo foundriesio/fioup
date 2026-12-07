@@ -1,12 +1,13 @@
 #!/bin/sh
 set -e
 
-printf "Running postinst (%s): checking Docker storage driver (expected: overlay2)... " "$1"
+printf "Running postinst (%s): checking Docker storage driver (expected: overlay2 or overlayfs)... " "$1"
 
 print_and_continue() {
     echo
     echo "$1"
-    echo "fioup requires Docker to use the 'overlay2' storage driver."
+    echo "fioup requires Docker to use the 'overlay2' storage driver or the containerd"
+    echo "image store with the 'overlayfs' snapshotter."
     echo "Continuing with installation."
     echo
     exit 0
@@ -31,7 +32,7 @@ if [ -z "$driver" ]; then
     print_and_continue "WARNING: Unable to determine Docker storage driver."
 fi
 
-if [ "$driver" != "overlay2" ]; then
+if [ "$driver" != "overlay2" ] && [ "$driver" != "overlayfs" ]; then
     print_and_continue "WARNING: Unsupported Docker storage driver detected: $driver"
 fi
 

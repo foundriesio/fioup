@@ -20,7 +20,7 @@ Architecture: any
 Depends: ${misc:Depends},
          ${shlibs:Depends},
          lshw,
-         docker.io (>= 25.0.0),
+         docker.io (>= 25.0.0) | docker-ce (>= 5:25.0.0),
          docker-compose (>= 2.25.0) | docker-compose-v2 (>= 2.25.0) | docker-compose-plugin (>= 2.25.0)
 Static-Built-Using: ${misc:Static-Built-Using}
 Description: OTA Update Client for FoundriesFactory™
