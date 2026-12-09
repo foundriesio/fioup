@@ -79,7 +79,7 @@ func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	}
 
 	var targetRepo target.Repo
-	if s.EnableTUF {
+	if s.EnableTUF || updateCtx.Config.UseTUF() {
 		targetRepo, err = target.NewTufRepo(updateCtx.Config, updateCtx.Client, updateCtx.Config.GetHardwareID())
 	} else {
 		targetRepo, err = target.NewPlainRepo(updateCtx.Client, updateCtx.Config.GetTargetsFilepath(), updateCtx.Config.GetHardwareID())
@@ -101,7 +101,11 @@ func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	// Load current targets
 	targets, currentTargetsVersion, err = targetRepo.LoadTargets(false)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: %w", ErrMetaUpdateFailed, err)
+		if !s.UpdateTargets {
+			return fmt.Errorf("%w: %w", ErrMetaUpdateFailed, err)
+		}
+		// Such as expired TUF metadata on a device that was offline: the refresh replaces it
+		slog.Debug("failed to load current targets, refreshing them", "error", err)
 	}
 	if s.UpdateTargets {
 		targets, newTargetsVersion, err = targetRepo.LoadTargets(s.UpdateTargets)

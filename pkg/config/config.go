@@ -53,6 +53,7 @@ const (
 	ComposeAppsProxyKey             = "pacman.compose_apps_proxy"
 	ComposeAppsProxyCaKey           = "import.tls_cacert_path"
 	ComposeAppsPruneUnusedImagesKey = "pacman.prune_unused_images"
+	UseTUFKey                       = "pacman.use_tuf" // "1" to verify targets with TUF metadata
 
 	StorageDefaultDir               = "/var/sota"
 	StorageDefaultDBPath            = "sql.db"
@@ -236,6 +237,11 @@ func (c *Config) SetClientForProxy(client proxyHTTPClient) {
 
 func (c *Config) GetImagePruningFlag() bool {
 	return c.tomlConfig.GetDefault(ComposeAppsPruneUnusedImagesKey, "0") == "1"
+}
+
+// UseTUF tells whether to read targets from TUF metadata, verified, instead of from targets.json.
+func (c *Config) UseTUF() bool {
+	return c.tomlConfig.GetDefault(UseTUFKey, "0") == "1"
 }
 
 func newComposeConfig(config *sotatoml.AppConfig, proxyProvider compose.ProxyProvider) (*compose.Config, error) {

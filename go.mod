@@ -10,7 +10,7 @@ require (
 	github.com/docker/go-units v0.5.0
 	github.com/foundriesio/composeapp v0.0.0-20261207114216-c8e23b9479cf
 	github.com/foundriesio/fioconfig v0.0.0-20260223150833-638424812372
-	github.com/foundriesio/fiotuf v0.0.0-20250811143610-819b20a26cb8
+	github.com/foundriesio/fiotuf v0.0.0-20261209194854-d971d31c04d2
 	github.com/google/uuid v1.6.0
 	github.com/mattn/go-isatty v0.0.24
 	github.com/oklog/ulid/v2 v2.1.1
