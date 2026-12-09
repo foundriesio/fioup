@@ -1,3 +1,20 @@
+fioup (1.5.1) unstable; urgency=medium
+
+  [ Andre Detsch ]
+  * fix(debian): accept docker-ce and overlayfs
+  * test: run on dockerd 29 with both image stores
+  * ci: test containerd store and docker-ce install
+  * docs(install): document supported Docker setups
+  * ci: allow running CI manually
+
+  [ dependabot[bot] ]
+  * build(deps): bump actions/setup-go from 6 to 7
+  * build(deps): bump actions/checkout from 6 to 7
+  * build(deps): bump gopkg.in/ini.v1 from 1.67.1 to 1.68.0
+  * build(deps): bump github.com/mattn/go-isatty from 0.0.20 to 0.0.24
+
+ -- Foundries CI Bot <bot@foundries.io>  Wed, 09 Dec 2026 08:02:40 +0000
+
 fioup (1.5.0) unstable; urgency=medium
 
   [ Mike Sul ]
