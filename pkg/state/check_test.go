@@ -1,10 +1,14 @@
 package state
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/foundriesio/composeapp/pkg/update"
+	"github.com/foundriesio/fioup/pkg/config"
 )
 
 func TestCheck_VersionExtraction(t *testing.T) {
@@ -73,5 +77,42 @@ func TestCheck_GetTargetOutOfUpdate(t *testing.T) {
 		if target != nil {
 			t.Fatalf("Expected nil target on error, got: %+v", target)
 		}
+	}
+}
+
+func TestCheck_TargetNotFoundNamesFilter(t *testing.T) {
+	dir := t.TempDir()
+	sota := `[tls]
+server = "https://updates.example.com"
+[provision]
+primary_ecu_hardware_id = "amd64-linux"
+[pacman]
+tags = "main"
+reset_apps_root = "` + dir + `"
+compose_apps_root = "` + dir + `"
+[storage]
+path = "` + dir + `"
+`
+	if err := os.WriteFile(filepath.Join(dir, "sota.toml"), []byte(sota), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.NewConfig([]string{filepath.Join(dir, "sota.toml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := &UpdateContext{Config: cfg}
+	u.Mode = UpdateModeNewUpdate
+
+	// No target for this device: the error names what it looked for
+	err = u.selectToTarget(&Check{ToVersion: -1})
+	if !errors.Is(err, ErrTargetNotFound) {
+		t.Fatalf("Expected ErrTargetNotFound, got: %v", err)
+	}
+	if want := `for tag "main" and hardware ID "amd64-linux"`; !strings.Contains(err.Error(), want) {
+		t.Fatalf("Expected error to contain %q, got: %v", want, err)
+	}
+	err = u.selectToTarget(&Check{ToVersion: 2})
+	if want := `with version 2 for tag "main" and hardware ID "amd64-linux"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("Expected error to contain %q, got: %v", want, err)
 	}
 }
