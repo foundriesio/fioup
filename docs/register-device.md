@@ -44,6 +44,31 @@ FoundriesFactory backend:
  $ sudo fioup check
 ```
 
+## Registering With an Update Server
+
+`fioup` can also register a device with a self-hosted
+[update server](https://github.com/foundriesio/update-server). Point the
+`--device-api` and `--oauth-api` options at the server:
+
+```
+ sudo fioup register --factory <FACTORY_NAME> --name <NAME_FOR_DEVICE> \
+   --device-api http://<SERVER>:8080/v1/devices \
+   --oauth-api http://<SERVER>:8080/oauth2
+```
+
+The `DEVICE_API` and `OAUTH_BASE` environment variables set the same values
+when the options are left out.
+
+The command prints a user code and a link to the server's activation page.
+Approve the code in the server's web UI, or with
+`fiocli devices approve <user-code>`. The device then gets its client
+certificate and a `/var/sota/sota.toml` that points to the server's Device
+Gateway.
+
+Until the server has an update for the device's tag and hardware ID,
+`fioup check` reports `target not found`, with the tag and hardware ID it
+looked for.
+
 ## Changing Apps That Run
 
 The default behavior of `fioup` is to run all apps defined in a Target. This

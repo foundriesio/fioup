@@ -13,6 +13,9 @@ It provides a simple and reliable way to deliver and manage Compose Apps updates
 
 1. [Built and published at least one Compose App](https://docs.foundries.io/latest/getting-started/building-deploying-app/index.html#gs-building-deploying-app)
 
+`fioup` also works with a self-hosted [update server](https://github.com/foundriesio/update-server) in place of the FoundriesFactory platform.
+See [registering with an update server](./register-device.md#registering-with-an-update-server).
+
 ## Getting Started
 
 * [Installing fioup](./install.md)
