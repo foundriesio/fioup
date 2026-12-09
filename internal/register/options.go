@@ -4,6 +4,7 @@
 package register
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -28,6 +29,8 @@ type RegisterOptions struct {
 	ApiTokenHeader string
 	Force          bool
 	HardwareID     string
+	DeviceApi      string // device registration API, such as https://<server>/v1/devices
+	OauthApi       string // OAuth2 base URL of the server
 
 	dockerCfgPath string
 }
@@ -80,6 +83,17 @@ func getFactoryTagsInfo(osRelease string) (factory, fsrc, tag, tsrc string) {
 		fsrc = osRelease
 	}
 	return
+}
+
+// setEndpoints sets the server endpoints left unset on the command line from the environment, and otherwise
+// from the FoundriesFactory defaults.
+func setEndpoints(opt *RegisterOptions) {
+	if opt.DeviceApi == "" {
+		opt.DeviceApi = cmp.Or(os.Getenv(ENV_DEVICE_API), DEVICE_API)
+	}
+	if opt.OauthApi == "" {
+		opt.OauthApi = cmp.Or(os.Getenv(ENV_OAUTH_BASE), OAUTH_API)
+	}
 }
 
 func validateUUID(opt *RegisterOptions) error {
@@ -140,6 +154,7 @@ func updateOptions(opt *RegisterOptions) error {
 	if os.Getenv(ENV_PRODUCTION) != "" {
 		opt.Production = true
 	}
+	setEndpoints(opt)
 	if err := getUUID(opt); err != nil {
 		return err
 	}

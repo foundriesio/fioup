@@ -11,7 +11,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -43,14 +42,9 @@ func respToErr(code int, resp map[string]any) error {
 }
 
 // Returns the access_token on success, and empty string on errors
-func getOauthToken(cb OauthCallback, factory, deviceUUID string) (string, error) {
-	env := os.Getenv(ENV_OAUTH_BASE)
+func getOauthToken(cb OauthCallback, url, factory, deviceUUID string) (string, error) {
 	headers := map[string]string{
 		"Content-Type": "application/x-www-form-urlencoded",
-	}
-	url := OAUTH_API
-	if env != "" {
-		url = env
 	}
 
 	data := fmt.Sprintf("client_id=%s&scope=%s:devices:create", deviceUUID, factory)
@@ -130,7 +124,7 @@ func authGetHttpHeaders(opt *RegisterOptions, cb OauthCallback) (HttpHeaders, er
 		return headers, nil
 	}
 	slog.Debug("Foundries providing auth token")
-	token, err := getOauthToken(cb, opt.Factory, opt.UUID)
+	token, err := getOauthToken(cb, opt.OauthApi, opt.Factory, opt.UUID)
 	if err != nil {
 		return nil, err
 	}
@@ -140,11 +134,7 @@ func authGetHttpHeaders(opt *RegisterOptions, cb OauthCallback) (HttpHeaders, er
 }
 
 // Register device using the oauth token. Token need "devices:create" scope
-func authRegisterDevice(headers HttpHeaders, device map[string]interface{}) (map[string]interface{}, error) {
-	api := os.Getenv(ENV_DEVICE_API)
-	if api == "" {
-		api = DEVICE_API
-	}
+func authRegisterDevice(api string, headers HttpHeaders, device map[string]interface{}) (map[string]interface{}, error) {
 	data, _ := json.MarshalIndent(device, "", "  ")
 
 	slog.Debug("Registering device",
@@ -158,12 +148,8 @@ func authRegisterDevice(headers HttpHeaders, device map[string]interface{}) (map
 	return jsonResp, nil
 }
 
-func authPingServer() error {
-	api := os.Getenv(ENV_DEVICE_API)
-	if api == "" {
-		api = DEVICE_API
-	}
-	slog.Debug("Using DEVICE_API",
+func authPingServer(api string) error {
+	slog.Debug("Using device API",
 		"url", api)
 	resp, err := http.Get(api)
 	if err != nil || resp.StatusCode > 500 {
