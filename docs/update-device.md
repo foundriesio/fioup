@@ -91,3 +91,19 @@ reserved_storage = "2GiB"
 set, the percentage watermark is ignored and a warning is logged. Use
 `reserved_storage` on devices with large data partitions where a fixed
 absolute reserve is more meaningful than a percentage.
+
+### Verify Updates With The Update Framework
+
+By default, `fioup` reads the updates available to the device from the server's
+`targets.json` as is. To verify them with
+[The Update Framework (TUF)](https://theupdateframework.io) metadata instead, set `pacman.use_tuf` to `"1"` in the `fioup` configuration
+file:
+
+```toml
+[pacman]
+use_tuf = "1"
+```
+
+`fioup` keeps the TUF metadata under `/var/sota/tuf`. The first time, it takes
+the initial root metadata from `/usr/lib/sota/tuf` if the image provides it.
+Otherwise, it fetches the root from the server and trusts it from then on.
