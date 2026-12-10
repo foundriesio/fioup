@@ -266,7 +266,7 @@ func RegisterDevice(opt *RegisterOptions, cb OauthCallback) error {
 	}
 
 	// Check server reachability
-	if err := authPingServer(); err != nil {
+	if err := authPingServer(opt.DeviceApi); err != nil {
 		return err
 	}
 
@@ -294,7 +294,7 @@ func RegisterDevice(opt *RegisterOptions, cb OauthCallback) error {
 	slog.Debug("Registering device",
 		"name", opt.Name,
 		"factory", opt.Factory)
-	resp, err := authRegisterDevice(headers, info)
+	resp, err := authRegisterDevice(opt.DeviceApi, headers, info)
 	if err != nil {
 		cleanup(opt)
 		return err

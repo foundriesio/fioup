@@ -177,7 +177,7 @@ func (u *UpdateContext) selectToTarget(s *Check) error {
 			} else {
 				u.ToTarget = u.Targets.GetLatestTarget()
 				if u.ToTarget.ID == target.UnknownTarget.ID {
-					return fmt.Errorf("%w: could not find latest target", ErrTargetNotFound)
+					return fmt.Errorf("%w: could not find latest target %s", ErrTargetNotFound, u.targetFilter())
 				}
 			}
 			if s.MaxAttempts > 0 {
@@ -195,11 +195,17 @@ func (u *UpdateContext) selectToTarget(s *Check) error {
 		} else {
 			u.ToTarget = u.Targets.GetTargetByVersion(s.ToVersion)
 			if u.ToTarget.ID == target.UnknownTarget.ID {
-				return fmt.Errorf("%w: could not find target with version %d", ErrTargetNotFound, s.ToVersion)
+				return fmt.Errorf("%w: could not find target with version %d %s", ErrTargetNotFound, s.ToVersion,
+					u.targetFilter())
 			}
 		}
 	}
 	return nil
+}
+
+// targetFilter describes which targets the device takes, so an error can tell a missing update from a mismatched one.
+func (u *UpdateContext) targetFilter() string {
+	return fmt.Sprintf("for tag %q and hardware ID %q", u.Config.GetTag(), u.Config.GetHardwareID())
 }
 
 func (u *UpdateContext) getSyncTarget() target.Target {

@@ -43,6 +43,10 @@ func init() {
 	cmd.Flags().BoolVar(&opt.Force, "force", false, "Force registration, removing data from previous execution.")
 	cmd.Flags().StringVar(&opt.HardwareID, "hw-id", register.HARDWARE_ID, "Hardware ID to assign to this device.")
 	cmd.Flags().StringSliceVar(&opt.ComposeApps, "apps", nil, "Comma-separated list of apps")
+	cmd.Flags().StringVar(&opt.DeviceApi, "device-api", "", "The device registration API of the server. Defaults to $"+
+		register.ENV_DEVICE_API+", then to FoundriesFactory's ("+register.DEVICE_API+").")
+	cmd.Flags().StringVar(&opt.OauthApi, "oauth-api", "", "The OAuth2 base URL of the server. Defaults to $"+
+		register.ENV_OAUTH_BASE+", then to FoundriesFactory's ("+register.OAUTH_API+").")
 
 	cobra.CheckErr(cmd.Flags().MarkHidden("api-token-header"))
 	cobra.CheckErr(cmd.Flags().MarkHidden("api-token"))

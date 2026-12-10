@@ -31,15 +31,11 @@ func getDockerConfigPath() (string, error) {
 }
 
 func stageDockerChanges(opt *RegisterOptions) error {
-	api := os.Getenv(ENV_DEVICE_API)
-	hubUrl := "hub.foundries.io"
-	if api != "" {
-		uri, err := url.Parse(api)
-		if err != nil {
-			return fmt.Errorf("invalid DEVICE_API override: %w", err)
-		}
-		hubUrl = strings.Replace(uri.Hostname(), "api.", "hub.", 1)
+	uri, err := url.Parse(opt.DeviceApi)
+	if err != nil {
+		return fmt.Errorf("invalid device API URL: %w", err)
 	}
+	hubUrl := strings.Replace(uri.Hostname(), "api.", "hub.", 1)
 	slog.Debug("Factory registry",
 		"uri", hubUrl)
 
