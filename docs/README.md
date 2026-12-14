@@ -1,9 +1,18 @@
-# Fioup — FoundriesFactory OTA Update Client for Compose Apps
+# Fioup — OTA Update Client for Compose Apps
 
-**fioup** is a command-line tool for performing over-the-air (OTA) updates of [Compose Apps](https://www.compose-spec.io/) published via the [FoundriesFactory™ Platform](https://docs.foundries.io/latest).
+**fioup** is a command-line tool for performing over-the-air (OTA) updates of [Compose Apps](https://www.compose-spec.io/).
+It works with a self-hosted [update server](https://github.com/foundriesio/update-server) or the [FoundriesFactory™ Platform](https://docs.foundries.io/latest).
 It provides a simple and reliable way to deliver and manage Compose Apps updates on IoT, edge, and embedded devices.
 
 ## Prerequisites
+
+### With an Update Server
+
+1. [Set up an update server](https://github.com/foundriesio/update-server/blob/main/docs/quick-start.md)
+
+1. [Published at least one update](https://github.com/foundriesio/update-server/blob/main/docs/updates.md) of Compose Apps
+
+### With the FoundriesFactory Platform
 
 `fioup` requires a Container-Only Factory; therefore, it is assumed that the user has completed the following steps before using it.
 
@@ -35,7 +44,7 @@ Essentially, it is a continuation of [the Compose App creation and publishing fl
 
 Specifically, `fioup` performs the following steps to accomplish Compose Apps update:
 
-1. Registers itself with the FoundriesFactory (see [the device registration guide](./register-device.md) for details).
+1. Registers itself with the update server or the FoundriesFactory (see [the device registration guide](./register-device.md) for details).
 1. Communicates with the Device Gateway via mTLS to obtain a list of Targets — metadata about available versions of Compose Apps.
 1. Fetches any missing blobs of the Compose Apps that the user wants to install and run on the device.
 1. Stops the Compose Apps that are:
@@ -48,7 +57,7 @@ Specifically, `fioup` performs the following steps to accomplish Compose Apps up
    1. added to Target (App is added to the Target being updated),
    1. enabled in the config (App is added to the config, see [here](./register-device.md#changing-apps-that-run) for details).
 1. Reports update status to the Device Gateway during the update process, and publishes the state of Compose Apps upon completion.
-   This enables FoundriesFactory users to track device update stages and verify the post-update state of deployed Compose Apps.
+   This enables users to track device update stages and verify the post-update state of deployed Compose Apps.
 
 ## Useful References
 
