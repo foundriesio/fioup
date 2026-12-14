@@ -19,6 +19,9 @@ Fioup includes a few ways to work with configuration data.
 to check for new configuration data. If configuration has changed, it will
 download and extract the data.
 
+While the daemon is running, `config-check` fails with "another instance of
+fioup is already running". The daemon checks for configuration on its own.
+
 ### `config-extract`
 
 Devices often need access to configuration data in the boot process before
@@ -39,6 +42,43 @@ computer with:
 
 ```
  $ fioctl devices config updates <device> --apps comma,separated,list
+```
+
+## Remote Actions
+
+Remote actions let an operator run a predefined command on a device and
+get its output back. The command runs as the user that runs the fioup daemon,
+`root` by default. Each action is an executable in
+`/usr/share/fioconfig/actions`. The fioup package installs two of them,
+`apt-update` and `reboot`. To add an action, install an executable there, for
+example `/usr/share/fioconfig/actions/disk-usage`:
+
+```
+#!/bin/sh -e
+df -h /
+```
+
+fioup reports the names of these executables to the Device Gateway only when
+the list changes. It checks the list at its first check-in after it starts, so
+restart the daemon after adding or removing an action:
+
+```
+ $ sudo systemctl restart fioup
+```
+
+When an operator triggers an action, the next check-in runs it through the
+`fioconfig-oneshot` handler and uploads its output as a test result. A
+check-in happens at each daemon interval, or right away with
+`sudo fioup config-check`.
+
+On a device registered with an
+[update server](./register-device.md#registering-with-an-update-server),
+trigger an action and read its output with `fiocli`:
+
+```
+ $ fiocli devices triggers list-configured <uuid>
+ $ fiocli devices triggers run <uuid> disk-usage
+ $ fiocli devices tests <uuid> <command-id> console.log
 ```
 
 ## Further Reading
