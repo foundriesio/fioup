@@ -56,6 +56,9 @@ func (s *Finalize) Execute(ctx context.Context, u *UpdateContext) error {
 		}
 		u.setRebootSentinel(false)
 		slog.Info("Booted the new OS", "commit", booted.Hash)
+		if u.Bootloader.BootFwUpdatePending() {
+			slog.Info("Reboot again to finish the boot firmware update")
+		}
 		return nil
 	case r.FromHash:
 		r.Phase, r.Bad = osupdate.PhaseRolledBack, true

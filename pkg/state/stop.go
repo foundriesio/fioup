@@ -34,6 +34,12 @@ func (s *Stop) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	}
 	// Installation starts from stopping of the required apps
 	updateCtx.SendEvent(events.InstallationStarted)
+	if updateCtx.IsOSUpdate() {
+		// Leave the apps running if the OS cannot be deployed.
+		if err := updateCtx.verifyBootFw(ctx); err != nil {
+			return err
+		}
+	}
 
 	var appsToStop target.Apps
 	if updateCtx.Type == UpdateTypeUpdate || updateCtx.IsForcedUpdate || updateCtx.IsOSUpdate() {

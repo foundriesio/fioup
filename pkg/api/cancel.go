@@ -24,7 +24,7 @@ func Cancel(ctx context.Context, cfg *config.Config) (string, error) {
 		if err := db.InitializeDatabase(cfg.GetDBPath()); err != nil {
 			return status.ClientRef, err
 		}
-		if err := state.CancelOS(ctx, cfg, sysroot, bootloader.None(), status.ID); err != nil {
+		if err := state.CancelOS(ctx, cfg, sysroot, bootloader.FromConfig(cfg), status.ID); err != nil {
 			return status.ClientRef, err
 		}
 	}
