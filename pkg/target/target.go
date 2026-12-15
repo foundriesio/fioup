@@ -21,6 +21,9 @@ type (
 		ID      string `json:"id"`
 		Version int    `json:"version"`
 		Apps    []App  `json:"apps"`
+		// OSTreeHash is the OSTree commit of the target's OS, set only for a
+		// target in the OSTREE format.
+		OSTreeHash string `json:"ostree_hash,omitempty"`
 	}
 	Targets []Target
 
@@ -33,11 +36,13 @@ type (
 		Version int                 `json:"version"`
 	}
 	Metadata struct {
-		Custom Custom `json:"custom"`
+		Hashes map[string]string `json:"hashes"`
+		Custom Custom            `json:"custom"`
 	}
 	Custom struct {
-		Version string `json:"version"`
-		Apps    map[string]struct {
+		Version      string `json:"version"`
+		TargetFormat string `json:"targetFormat"`
+		Apps         map[string]struct {
 			URI string `json:"uri"`
 		} `json:"docker_compose_apps"`
 		Arch       string   `json:"arch"`
@@ -52,8 +57,22 @@ var (
 	}
 )
 
+// TargetFormatOSTree is the custom.targetFormat of a target whose
+// hashes.sha256 is the OSTree commit of its OS.
+const TargetFormatOSTree = "OSTREE"
+
+// ostreeHashOf returns the OSTree commit of a target, given its custom fields
+// and its hex sha256 hash, or "" if the target is not in the OSTREE format.
+func ostreeHashOf(custom Custom, sha256Hex string) string {
+	if custom.TargetFormat != TargetFormatOSTree {
+		return ""
+	}
+	return sha256Hex
+}
+
 func (t *Target) Equals(other *Target) bool {
-	if t.ID != other.ID || t.Version != other.Version || len(t.Apps) != len(other.Apps) {
+	if t.ID != other.ID || t.Version != other.Version || t.OSTreeHash != other.OSTreeHash ||
+		len(t.Apps) != len(other.Apps) {
 		return false
 	}
 	for _, app := range t.Apps {
@@ -62,6 +81,12 @@ func (t *Target) Equals(other *Target) bool {
 		}
 	}
 	return true
+}
+
+// OSChanged reports whether moving from t to other changes the OS, that is
+// whether their OSTree commits differ.
+func (t *Target) OSChanged(other *Target) bool {
+	return t.OSTreeHash != other.OSTreeHash
 }
 
 func (t *Target) IsUnknown() bool {
@@ -202,6 +227,21 @@ func (t Targets) GetTargetByVersion(version int) Target {
 		}
 	}
 	return UnknownTarget
+}
+
+// GetLatestTargetByOSTreeHash returns the newest target whose OS is the given
+// OSTree commit, or UnknownTarget.
+func (t Targets) GetLatestTargetByOSTreeHash(hash string) Target {
+	latest := UnknownTarget
+	if hash == "" {
+		return latest
+	}
+	for _, target := range t {
+		if target.OSTreeHash == hash && target.Version > latest.Version {
+			latest = target
+		}
+	}
+	return latest
 }
 
 func (t Targets) GetTargetByID(ID string) Target {
