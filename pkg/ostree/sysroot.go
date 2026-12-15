@@ -81,7 +81,8 @@ type (
 const BootedHashFile = "fioup-booted"
 
 // BootIDFile is the file, relative to the sysroot, that holds the boot ID in
-// test mode, if it exists. Tests change it to simulate a reboot.
+// test mode, if it exists. Tests change it to simulate a reboot, as
+// test/fixtures/ostree-simulate-reboot.sh does when set as the reboot command.
 const BootIDFile = "fioup-boot-id"
 
 // bootIDPath is the kernel's ID of the current boot.
