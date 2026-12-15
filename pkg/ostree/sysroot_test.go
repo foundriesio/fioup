@@ -140,3 +140,26 @@ func TestHasCommit(t *testing.T) {
 		t.Error("HasCommit accepted an invalid hash")
 	}
 }
+
+func TestBootID(t *testing.T) {
+	saved := bootIDPath
+	t.Cleanup(func() { bootIDPath = saved })
+	bootIDPath = filepath.Join(t.TempDir(), "boot_id")
+	if err := os.WriteFile(bootIDPath, []byte("kernel-id\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := fakeSysroot(t, "", true)
+	if id, err := s.BootID(); err != nil || id != "kernel-id" {
+		t.Errorf("no fioup-boot-id: got %q, %v", id, err)
+	}
+	if err := os.WriteFile(filepath.Join(s.path, BootIDFile), []byte("test-id\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := s.BootID(); err != nil || id != "test-id" {
+		t.Errorf("test mode: got %q, %v", id, err)
+	}
+	s.testMode = false
+	if id, err := s.BootID(); err != nil || id != "kernel-id" {
+		t.Errorf("not test mode: got %q, %v", id, err)
+	}
+}
