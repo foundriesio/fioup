@@ -196,3 +196,80 @@ func TestRealPull(t *testing.T) {
 		t.Error("pull of a missing commit succeeded")
 	}
 }
+
+// TestRealSimulatedReboot deploys in test mode and "reboots" with the
+// simulated reboot script that test setups use as their reboot command.
+func TestRealSimulatedReboot(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to deploy")
+	}
+	if _, err := exec.LookPath("ostree"); err != nil {
+		t.Skip("needs the ostree command")
+	}
+	script, err := filepath.Abs("../../test/fixtures/ostree-simulate-reboot.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	root := t.TempDir()
+	repo := filepath.Join(root, "ostree", "repo")
+	run(t, "ostree", "admin", "init-fs", "--modern", root)
+	run(t, "ostree", "admin", "os-init", "--sysroot="+root, "lmp")
+	t.Cleanup(func() {
+		for range 3 {
+			_ = exec.Command("ostree", "admin", "undeploy", "--sysroot="+root, "0").Run()
+		}
+	})
+	s := New(root, "", true)
+	bootedIs := func(want string) {
+		t.Helper()
+		if b, err := s.Booted(ctx); err != nil || b.Hash != want {
+			t.Fatalf("booted: got %s, %v; want %s", b.Hash, err, want)
+		}
+	}
+
+	hashA := commitTree(t, repo, "a")
+	if err := s.Deploy(ctx, hashA); err != nil {
+		t.Fatal(err)
+	}
+	bootedIs(hashA)
+	bootID, err := s.BootID()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// No fioup-booted file yet: the deploy pins the booted commit, so the
+	// new deployment does not look booted before the reboot.
+	hashB := commitTree(t, repo, "b")
+	if err := s.Deploy(ctx, hashB); err != nil {
+		t.Fatal(err)
+	}
+	bootedIs(hashA)
+	if p, err := s.Pending(ctx); err != nil || p == nil || p.Hash != hashB {
+		t.Fatalf("pending: got %+v, %v", p, err)
+	}
+
+	run(t, script, root)
+	bootedIs(hashB)
+	if p, err := s.Pending(ctx); err != nil || p != nil {
+		t.Errorf("pending after the reboot: got %+v, %v", p, err)
+	}
+	newID, err := s.BootID()
+	if err != nil || newID == bootID {
+		t.Fatalf("boot ID after the reboot: %q, %v; was %q", newID, err, bootID)
+	}
+
+	// A rollback keeps the booted commit, with a new boot ID.
+	hashC := commitTree(t, repo, "c")
+	if err := s.Deploy(ctx, hashC); err != nil {
+		t.Fatal(err)
+	}
+	run(t, script, "--rollback", root)
+	bootedIs(hashB)
+	if id, err := s.BootID(); err != nil || id == newID {
+		t.Fatalf("boot ID after the rollback: %q, %v; was %q", id, err, newID)
+	}
+	if p, err := s.Pending(ctx); err != nil || p == nil || p.Hash != hashC {
+		t.Errorf("pending after the rollback: got %+v, %v; want %s", p, err, hashC)
+	}
+}
