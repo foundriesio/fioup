@@ -139,6 +139,8 @@ func Update(ctx context.Context, cfg *config.Config, toVersion int, options ...U
 			Workers: opts.FetchWorkers},
 		&state.Stop{},
 		&state.Install{ProgressHandler: opts.InstallProgressHandler},
+		&state.Deploy{},
+		&state.Finalize{},
 		&state.Start{ProgressHandler: opts.StartProgressHandler},
 	}, updateOptsToRunnerOpt(opts)).Run(ctx, cfg)
 }

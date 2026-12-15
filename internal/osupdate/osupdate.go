@@ -148,6 +148,12 @@ func Current(dbPath string) (*Record, error) {
 		string(PhaseDeploying), string(PhaseDeployed), string(PhaseBooted))
 }
 
+// First returns the oldest record: its FromHash is the commit the device ran
+// before fioup changed the OS.
+func First(dbPath string) (*Record, error) {
+	return queryOne(dbPath, `ORDER BY created_at ASC, rowid ASC LIMIT 1`)
+}
+
 // ByHash returns the newest record of an update to the given commit.
 func ByHash(dbPath, hash string) (*Record, error) {
 	return queryOne(dbPath, `WHERE to_hash = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, hash)
@@ -164,6 +170,21 @@ func IsBad(dbPath, targetID string) (bool, error) {
 		return false, fmt.Errorf("failed to check if target %s is bad: %w", targetID, err)
 	}
 	return bad, nil
+}
+
+// CountFailed returns how many OS updates to the target failed since the last
+// one the device booted.
+func CountFailed(dbPath, targetID string) (int, error) {
+	var count int
+	err := withDB(dbPath, func(db *sql.DB) error {
+		return db.QueryRow(`SELECT COUNT(*) FROM os_updates WHERE target_id = ?1 AND phase = ?2 AND rowid >
+			(SELECT COALESCE(MAX(rowid), 0) FROM os_updates WHERE target_id = ?1 AND phase = ?3)`,
+			targetID, string(PhaseFailed), string(PhaseBooted)).Scan(&count)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("failed to count the failed OS updates to target %s: %w", targetID, err)
+	}
+	return count, nil
 }
 
 func queryOne(dbPath, where string, args ...any) (*Record, error) {

@@ -29,5 +29,6 @@ func Install(ctx context.Context, cfg *config.Config, options ...UpdateOpt) erro
 		&state.Fetch{},
 		&state.Stop{},
 		&state.Install{ProgressHandler: opts.InstallProgressHandler},
+		&state.Deploy{},
 	}, updateOptsToRunnerOpt(opts)).Run(ctx, cfg)
 }

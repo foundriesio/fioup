@@ -11,6 +11,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/foundriesio/fioup/pkg/status"
 	"github.com/pkg/errors"
 )
@@ -31,6 +32,10 @@ func (s *Start) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	currentState := updateCtx.UpdateRunner.Status().State
 	if !currentState.IsOneOf(update.StateInstalled, update.StateStarting, update.StateStarted, update.StateCompleting) {
 		return fmt.Errorf("cannot start or complete update in state %s", currentState.String())
+	}
+	if updateCtx.IsOSUpdate() && updateCtx.OSUpdate.Phase != osupdate.PhaseBooted {
+		// The apps start only on the new OS.
+		return fmt.Errorf("%w: the OS update is %s", ErrRebootRequired, updateCtx.OSUpdate.Phase)
 	}
 	if currentState.IsOneOf(update.StateInstalled, update.StateStarting) {
 		err = updateCtx.UpdateRunner.Start(ctx, compose.WithStartProgressHandler(s.ProgressHandler))

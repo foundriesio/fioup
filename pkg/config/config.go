@@ -59,6 +59,8 @@ const (
 	SysrootKey                      = "pacman.sysroot" // OSTree sysroot path
 	BootedKey                       = "pacman.booted"  // "0": not booted from the sysroot (test mode)
 	OSTreeServerKey                 = "pacman.ostree_server"
+	RebootSentinelDirKey            = "bootloader.reboot_sentinel_dir"
+	RebootSentinelNameKey           = "bootloader.reboot_sentinel_name"
 
 	// OSUpdatesEnv turns on OS updates while they are being developed: set it
 	// to "1" to pull and deploy the target's OSTree commit.
@@ -281,6 +283,13 @@ func (c *Config) GetOSTreeServer() string {
 		return s
 	}
 	return c.dgBaseURL.JoinPath("ostree").String()
+}
+
+// GetRebootSentinel returns the file that fioup creates when the device must
+// reboot to finish an OS update, as aklite does.
+func (c *Config) GetRebootSentinel() string {
+	return filepath.Join(c.tomlConfig.GetDefault(RebootSentinelDirKey, "/var/run/aktualizr-session"),
+		c.tomlConfig.GetDefault(RebootSentinelNameKey, "need_reboot"))
 }
 
 // GetSysrootPath returns the OSTree sysroot path, "/" by default.

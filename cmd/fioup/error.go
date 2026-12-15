@@ -26,6 +26,9 @@ var errorsMap = map[error]int{
 	state.ErrStopAppsFailed:          50,
 	state.ErrInstallFailed:           60,
 	state.ErrStartFailed:             70,
+	state.ErrOSDeployFailed:          61,
+	state.ErrOSRolledBack:            62,
+	state.ErrRebootRequired:          100,
 }
 
 func errorToExitCode(err error) int {
