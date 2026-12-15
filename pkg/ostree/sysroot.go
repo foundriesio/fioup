@@ -57,10 +57,18 @@ type (
 		SetRef(ctx context.Context, name, hash string) error
 		// DeleteRef removes a ref; a missing ref is not an error.
 		DeleteRef(ctx context.Context, name string) error
+
+		// Deploy deploys a commit to boot next.
+		Deploy(ctx context.Context, hash string) error
+		// Undeploy removes the commit's deployments that are not booted.
+		Undeploy(ctx context.Context, hash string) error
+		// DeploymentDir returns the directory of a commit's deployment.
+		DeploymentDir(ctx context.Context, hash string) (string, error)
 	}
 
 	sysroot struct {
 		path     string
+		os       string
 		testMode bool
 		// runStatus returns the output of `ostree admin status` for path.
 		runStatus func(ctx context.Context, path string) ([]byte, error)
@@ -85,11 +93,12 @@ var (
 	hashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// New returns the sysroot at path. In test mode (pacman.booted = "0") the
+// New returns the sysroot at path, for the OS named osName, or for the booted
+// deployment's OS if osName is "". In test mode (pacman.booted = "0") the
 // booted deployment is the one whose commit is in <path>/fioup-booted, or the
 // first deployment if that file does not exist.
-func New(path string, testMode bool) Sysroot {
-	return &sysroot{path: path, testMode: testMode, runStatus: runAdminStatus}
+func New(path, osName string, testMode bool) Sysroot {
+	return &sysroot{path: path, os: osName, testMode: testMode, runStatus: runAdminStatus}
 }
 
 // NewFromConfig returns the sysroot fioup is configured to manage, or nil if
@@ -98,7 +107,7 @@ func NewFromConfig(cfg *config.Config) Sysroot {
 	if !cfg.OSTreeEnabled() {
 		return nil
 	}
-	return New(cfg.GetSysrootPath(), cfg.OSTreeTestMode())
+	return New(cfg.GetSysrootPath(), cfg.GetOSName(), cfg.OSTreeTestMode())
 }
 
 func (s *sysroot) Path() string { return s.path }
