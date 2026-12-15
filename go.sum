@@ -89,6 +89,8 @@ github.com/foundriesio/go-ecies v0.3.0 h1:6Pb71NGo0HKi/5FeVuEHB01Y89OWvrgBBEQWfC
 github.com/foundriesio/go-ecies v0.3.0/go.mod h1:ooRWGgUZKNzMkw6mGij8qROV7FUZEmpTZLGgo7UxM/8=
 github.com/foundriesio/go-tuf/v2 v2.0.2-fio h1:adV2lRCEcWxBSAIYRT69gTIq2GwkpzGnQucONWHkPoo=
 github.com/foundriesio/go-tuf/v2 v2.0.2-fio/go.mod h1:t6EpmESDnXjVcmGE2ZijOQGyEcsOBxCqotOMssOkAVQ=
+github.com/foundriesio/ostreeuploader v0.0.0-20261217173127-ee148753ef9e h1:lQe5tmcH/FB++xCCF4z1fDk8GU7k1tW3pgUWmC3lquk=
+github.com/foundriesio/ostreeuploader v0.0.0-20261217173127-ee148753ef9e/go.mod h1:75epOC7qxSYJ+VXMCGFW1SmM3jEc/xCMKX6EDE7T9RE=
 github.com/go-kit/kit v0.8.0/go.mod h1:xBxKIO96dXMWWy0MnWVtmwkA9/13aqxPnvrjFYMA2as=
 github.com/go-logfmt/logfmt v0.3.0/go.mod h1:Qt1PoO58o5twSAckw1HlFXLmHsOX5/0LbT9GBnD5lWE=
 github.com/go-logfmt/logfmt v0.4.0/go.mod h1:3RMwSq7FuexP4Kalkev3ejPJsZTpXXBr9+V4qmtdjCk=
@@ -275,6 +277,8 @@ github.com/thales-e-security/pool v0.0.2 h1:RAPs4q2EbWsTit6tpzuvTFlgFRJ3S8Evf5gt
 github.com/thales-e-security/pool v0.0.2/go.mod h1:qtpMm2+thHtqhLzTwgDBj/OuNnMpupY8mv0Phz0gjhU=
 github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399 h1:e/5i7d4oYZ+C1wj2THlRK+oAhjeS/TRQwMfkIuet3w0=
 github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399/go.mod h1:LdwHTNJT99C5fTAzDz0ud328OgXz+gierycbcIx2fRs=
+github.com/ulikunitz/xz v0.5.15 h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=
+github.com/ulikunitz/xz v0.5.15/go.mod h1:nbz6k7qbPmH4IRqmfOplQw/tblSgqTqBwxkY0oWt/14=
 github.com/xeipuuv/gojsonpointer v0.0.0-20180127040702-4e3ac2762d5f/go.mod h1:N2zxlSyiKSe5eX1tZViRH5QA0qijqEDrYZiPEAiq3wU=
 github.com/xeipuuv/gojsonpointer v0.0.0-20190905194746-02993c407bfb h1:zGWFAtiMcyryUHoUjUJX0/lt1H2+i2Ka2n+D3DImSNo=
 github.com/xeipuuv/gojsonpointer v0.0.0-20190905194746-02993c407bfb/go.mod h1:N2zxlSyiKSe5eX1tZViRH5QA0qijqEDrYZiPEAiq3wU=
