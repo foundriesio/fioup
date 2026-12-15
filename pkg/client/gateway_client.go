@@ -36,6 +36,7 @@ type (
 		hwinfoToReport    []byte
 		lastAppStatesFile string
 		lastAppStates     map[string]AppState
+		ostreeHash        string
 
 		httpOperations GwHttpOperations
 	}
@@ -47,6 +48,7 @@ const (
 	HeaderKeyTag    = "x-ats-tags"
 	HeaderKeyApps   = "x-ats-dockerapps"
 	HeaderKeyTarget = "x-ats-target"
+	HeaderKeyOSTree = "x-ats-ostreehash"
 )
 
 type transportHttpOperations struct{}
@@ -144,6 +146,17 @@ func (c *GatewayClient) Put(resourcePath string, data any) (*transport.HttpRes, 
 func (c *GatewayClient) UpdateHeaders(apps []string, targetID string) {
 	c.Headers[HeaderKeyApps] = strings.Join(apps, ",")
 	c.Headers[HeaderKeyTarget] = targetID
+}
+
+// SetOSTreeHash sets the booted OSTree commit that the client reports, in the
+// x-ats-ostreehash header and in the apps states.
+func (c *GatewayClient) SetOSTreeHash(hash string) {
+	c.ostreeHash = hash
+	if hash == "" {
+		delete(c.Headers, HeaderKeyOSTree)
+	} else {
+		c.Headers[HeaderKeyOSTree] = hash
+	}
 }
 
 func (c *GatewayClient) cleanupLastStateIfRequire(cfg *config.Config) {

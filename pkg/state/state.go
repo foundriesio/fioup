@@ -15,6 +15,7 @@ import (
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/pkg/client"
 	"github.com/foundriesio/fioup/pkg/config"
+	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/foundriesio/fioup/pkg/status"
 	"github.com/foundriesio/fioup/pkg/target"
 )
@@ -58,6 +59,9 @@ type (
 		FetchedAt      time.Time
 		AlreadyFetched bool
 		IsForcedUpdate bool
+		// BootedHash is the OSTree commit of the booted deployment, or "" if
+		// OSTree is not enabled.
+		BootedHash string
 	}
 
 	// UpdateContext holds the state machine context
@@ -69,6 +73,8 @@ type (
 		Client       *client.GatewayClient
 		Targets      target.Targets
 		StorageUsage *StorageStat
+		// Sysroot is the OSTree sysroot, or nil if OSTree is not enabled.
+		Sysroot ostree.Sysroot
 
 		UpdateRunner update.Runner
 	}
