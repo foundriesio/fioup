@@ -40,6 +40,10 @@ type (
 	}
 )
 
+// emptyOSTreeHash is reported as the OSTree commit of a device without OSTree:
+// the sha256 of an empty string.
+const emptyOSTreeHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
 func (c *GatewayClient) initAppStateReporter() {
 	if b, err := os.ReadFile(c.lastAppStatesFile); err == nil {
 		if err := json.Unmarshal(b, &c.lastAppStates); err != nil {
@@ -60,8 +64,12 @@ func (c *GatewayClient) ReportAppStates(ctx context.Context, cfg *compose.Config
 		slog.Debug("no change in app states; skipping reporting to device gateway")
 		return nil
 	}
+	ostreeHash := c.ostreeHash
+	if ostreeHash == "" {
+		ostreeHash = emptyOSTreeHash
+	}
 	statusToReport := AppStates{
-		Ostree:     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", // hash of empty string
+		Ostree:     ostreeHash,
 		DeviceTime: time.Now().UTC().Format(time.RFC3339),
 		Apps:       currentAppStates,
 	}

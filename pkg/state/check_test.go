@@ -9,6 +9,7 @@ import (
 
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/pkg/config"
+	"github.com/foundriesio/fioup/pkg/target"
 )
 
 func TestCheck_VersionExtraction(t *testing.T) {
@@ -114,5 +115,43 @@ path = "` + dir + `"
 	err = u.selectToTarget(&Check{ToVersion: 2})
 	if want := `with version 2 for tag "main" and hardware ID "amd64-linux"`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("Expected error to contain %q, got: %v", want, err)
+	}
+}
+
+func TestCheck_CurrentTargetFromBootedHash(t *testing.T) {
+	dir := t.TempDir()
+	sota := `[tls]
+server = "https://updates.example.com"
+[pacman]
+reset_apps_root = "` + dir + `"
+compose_apps_root = "` + dir + `"
+[storage]
+path = "` + dir + `"
+`
+	if err := os.WriteFile(filepath.Join(dir, "sota.toml"), []byte(sota), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.NewConfig([]string{filepath.Join(dir, "sota.toml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashA := strings.Repeat("a", 64)
+	hashB := strings.Repeat("b", 64)
+	u := &UpdateContext{Config: cfg, Targets: target.Targets{
+		{ID: "t-1", Version: 1, OSTreeHash: hashA},
+		{ID: "t-3", Version: 3, OSTreeHash: hashA},
+		{ID: "t-4", Version: 4, OSTreeHash: hashB},
+	}}
+
+	// No last successful update: the newest target with the booted commit.
+	u.BootedHash = hashA
+	if err := u.getAndSetCurrentTarget(); err != nil || u.FromTarget.ID != "t-3" {
+		t.Errorf("booted %s: got %q, %v; want t-3", hashA[:4], u.FromTarget.ID, err)
+	}
+	for _, booted := range []string{"", strings.Repeat("c", 64)} {
+		u.BootedHash = booted
+		if err := u.getAndSetCurrentTarget(); err == nil || !u.FromTarget.IsUnknown() {
+			t.Errorf("booted %q: got %q, %v; want unknown and an error", booted, u.FromTarget.ID, err)
+		}
 	}
 }
