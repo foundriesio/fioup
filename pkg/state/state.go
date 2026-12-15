@@ -14,6 +14,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/internal/osupdate"
+	"github.com/foundriesio/fioup/pkg/bootloader"
 	"github.com/foundriesio/fioup/pkg/client"
 	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
@@ -82,6 +83,8 @@ type (
 		// OSUpdate is the OS side of the current update, set by Check if an
 		// OS update is in progress, and by Init.
 		OSUpdate *osupdate.Record
+		// Bootloader is notified around OS deploys.
+		Bootloader bootloader.Bootloader
 
 		UpdateRunner update.Runner
 	}

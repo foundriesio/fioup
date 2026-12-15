@@ -148,6 +148,12 @@ func Current(dbPath string) (*Record, error) {
 		string(PhaseDeploying), string(PhaseDeployed), string(PhaseBooted))
 }
 
+// First returns the oldest record: its FromHash is the commit the device ran
+// before fioup changed the OS.
+func First(dbPath string) (*Record, error) {
+	return queryOne(dbPath, `ORDER BY created_at ASC, rowid ASC LIMIT 1`)
+}
+
 // ByHash returns the newest record of an update to the given commit.
 func ByHash(dbPath, hash string) (*Record, error) {
 	return queryOne(dbPath, `WHERE to_hash = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, hash)

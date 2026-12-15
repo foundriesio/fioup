@@ -84,6 +84,9 @@ func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 		if updateCtx.OSUpdate, err = osupdate.Reconcile(ctx, updateCtx.Config.GetDBPath(), updateCtx.Sysroot); err != nil {
 			return fmt.Errorf("failed to reconcile the OS update state: %w", err)
 		}
+		if err = updateCtx.checkRebootPending(); err != nil {
+			return err
+		}
 	}
 
 	var targetRepo target.Repo
@@ -170,7 +173,7 @@ func (u *UpdateContext) selectToTarget(s *Check) error {
 					ErrInvalidActionForState, s.ToVersion, u.ToTarget.Version)
 			}
 		} else {
-			if s.RequireLatest {
+			if s.RequireLatest && !u.osUpdateInFlight() {
 				// When running in daemon mode, do not resume the ongoing update if the latest target has changed
 				// Calling code is expected to cancel the ongoing update in this case
 				latestTarget := u.Targets.GetLatestTarget()
@@ -191,6 +194,11 @@ func (u *UpdateContext) selectToTarget(s *Check) error {
 				u.ToTarget = u.Targets.GetLatestTarget()
 				if u.ToTarget.ID == target.UnknownTarget.ID {
 					return fmt.Errorf("%w: could not find latest target %s", ErrTargetNotFound, u.targetFilter())
+				}
+				if u.isBadTarget(u.ToTarget.ID) {
+					slog.Info("The device rolled back from the latest target; syncing the current target",
+						"latest_target_id", u.ToTarget.ID)
+					u.ToTarget = u.getSyncTarget()
 				}
 			}
 			if s.MaxAttempts > 0 {
@@ -214,6 +222,36 @@ func (u *UpdateContext) selectToTarget(s *Check) error {
 		}
 	}
 	return nil
+}
+
+// checkRebootPending returns ErrRebootRequired while a deployed OS waits for
+// the reboot: nothing else can run until then.
+func (u *UpdateContext) checkRebootPending() error {
+	if u.OSUpdate == nil || u.OSUpdate.Phase != osupdate.PhaseDeployed {
+		return nil
+	}
+	rebooted, err := u.rebooted()
+	if err != nil {
+		return err
+	}
+	if !rebooted {
+		return fmt.Errorf("%w: target %s is deployed", ErrRebootRequired, u.OSUpdate.TargetID)
+	}
+	return nil
+}
+
+// osUpdateInFlight reports whether the ongoing update's OS is deployed or
+// booted: a newer target must not cancel it then.
+func (u *UpdateContext) osUpdateInFlight() bool {
+	r := u.OSUpdate
+	if r == nil || u.UpdateRunner == nil || r.UpdateID != u.UpdateRunner.Status().ID {
+		return false
+	}
+	switch r.Phase {
+	case osupdate.PhaseDeploying, osupdate.PhaseDeployed, osupdate.PhaseBooted:
+		return true
+	}
+	return false
 }
 
 // targetFilter describes which targets the device takes, so an error can tell a missing update from a mismatched one.
@@ -250,6 +288,11 @@ func (u *UpdateContext) isUpdateRequired(ctx context.Context) bool {
 
 func (u *UpdateContext) isTargetInSync(ctx context.Context) (bool, error) {
 	slog.Debug("Checking target", "target_id", u.ToTarget.ID)
+	if u.Config.OSUpdatesEnabled() && u.BootedHash != "" && u.ToTarget.OSTreeHash != "" &&
+		u.ToTarget.OSTreeHash != u.BootedHash {
+		slog.Debug("The booted OS is not the target's", "booted", u.BootedHash, "target", u.ToTarget.OSTreeHash)
+		return false, nil
+	}
 	hasAppListChanged := u.checkAppDiff()
 	if hasAppListChanged && len(u.AppDiff.Sync) == 0 {
 		// There is some difference between a list of apps in FromTarget and ToTarget
@@ -318,10 +361,16 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 	lastUpdate, err := update.GetLastSuccessfulUpdate(u.Config.ComposeConfig())
 	if err != nil {
 		// Before the first update, the device runs the OS it was flashed with:
-		// its current target is the newest one with the booted commit.
-		if t := u.Targets.GetLatestTargetByOSTreeHash(u.BootedHash); !t.IsUnknown() {
-			slog.Debug("no last successful update; current target found by the booted OSTree commit",
-				"target_id", t.ID, "ostree_hash", u.BootedHash)
+		// its current target is the newest one with that commit.
+		hash := u.BootedHash
+		if u.bootedUnfinished("") {
+			if r, err := osupdate.First(u.Config.GetDBPath()); err == nil {
+				hash = r.FromHash
+			}
+		}
+		if t := u.Targets.GetLatestTargetByOSTreeHash(hash); !t.IsUnknown() {
+			slog.Debug("no last successful update; current target found by the flashed OSTree commit",
+				"target_id", t.ID, "ostree_hash", hash)
 			u.FromTarget = t
 			return nil
 		}
@@ -330,7 +379,7 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 	if target := u.Targets.GetTargetByID(lastUpdate.ClientRef); !target.IsUnknown() {
 		target.ShortlistAppsByURI(lastUpdate.URIs)
 		u.FromTarget = target
-		u.warnIfOSDiffers()
+		u.fromTargetByBootedHash(lastUpdate.ID)
 		return nil
 	}
 	slog.Debug("no target found in the targets list for the current target ID," +
@@ -346,21 +395,65 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 			}
 		}
 		u.FromTarget = *target
-		u.warnIfOSDiffers()
+		u.fromTargetByBootedHash(lastUpdate.ID)
 		return nil
 	} else {
 		return fmt.Errorf("failed to compose current target from last successful update: %w", err)
 	}
 }
 
-// warnIfOSDiffers logs when the booted OS is not the current target's. fioup
-// does not update the OS yet, so it only updates the target's apps.
-func (u *UpdateContext) warnIfOSDiffers() {
-	if u.BootedHash != "" && u.FromTarget.OSTreeHash != "" && u.FromTarget.OSTreeHash != u.BootedHash {
-		slog.Warn("the booted OSTree commit is not the current target's; only apps are updated",
-			"target_id", u.FromTarget.ID, "target_ostree_hash", u.FromTarget.OSTreeHash,
-			"booted_ostree_hash", u.BootedHash)
+// fromTargetByBootedHash makes the newest target with the booted commit the
+// current one, when the last update's target has another commit: the device
+// runs what it booted, as after a manual rollback. An update that booted its
+// OS but never completed does not count: the last update's target stays
+// current, so that syncing it rolls the OS back. With OS updates off, it only
+// logs the difference.
+func (u *UpdateContext) fromTargetByBootedHash(lastUpdateID string) {
+	if u.BootedHash == "" || u.FromTarget.OSTreeHash == "" || u.FromTarget.OSTreeHash == u.BootedHash {
+		return
 	}
+	if u.bootedUnfinished(lastUpdateID) {
+		slog.Info("The booted OS is from an update that did not complete; the current target is the last update's",
+			"target_id", u.FromTarget.ID, "booted_ostree_hash", u.BootedHash)
+		return
+	}
+	if u.Config.OSUpdatesEnabled() {
+		if t := u.Targets.GetLatestTargetByOSTreeHash(u.BootedHash); !t.IsUnknown() {
+			slog.Info("The booted OS is not the last update's; the current target is the newest one with it",
+				"last_target_id", u.FromTarget.ID, "target_id", t.ID, "booted_ostree_hash", u.BootedHash)
+			u.FromTarget = t
+			return
+		}
+	}
+	slog.Warn("the booted OSTree commit is not the current target's",
+		"target_id", u.FromTarget.ID, "target_ostree_hash", u.FromTarget.OSTreeHash,
+		"booted_ostree_hash", u.BootedHash, "os_updates", u.Config.OSUpdatesEnabled())
+}
+
+// bootedUnfinished reports whether the booted commit came from an OS update
+// other than lastUpdateID that never completed, such as one whose apps failed
+// to start on the new OS.
+func (u *UpdateContext) bootedUnfinished(lastUpdateID string) bool {
+	if u.BootedHash == "" || !u.Config.OSUpdatesEnabled() {
+		return false
+	}
+	r, err := osupdate.Current(u.Config.GetDBPath())
+	if err != nil {
+		return false
+	}
+	return r.Phase == osupdate.PhaseBooted && r.ToHash == u.BootedHash && r.UpdateID != lastUpdateID
+}
+
+// isBadTarget reports whether the device rolled back from the target.
+func (u *UpdateContext) isBadTarget(targetID string) bool {
+	if u.Sysroot == nil || !u.Config.OSUpdatesEnabled() {
+		return false
+	}
+	bad, err := osupdate.IsBad(u.Config.GetDBPath(), targetID)
+	if err != nil {
+		slog.Warn("failed to check if the target is bad", "target_id", targetID, "error", err)
+	}
+	return bad
 }
 
 func (u *UpdateContext) getOngoingUpdateTarget() (*target.Target, error) {

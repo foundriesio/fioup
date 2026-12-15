@@ -145,11 +145,15 @@ func printTextResult(targets target.Targets, currentStatus *status.CurrentStatus
 	currentTarget := targets.GetTargetByID(currentStatus.TargetID)
 
 	fmt.Println("Current version:", currentVersion(currentTarget, currentStatus.TargetID))
-	if currentTarget.ID != targets.GetLatestTarget().ID {
-		fmt.Println("Latest version: ", targets.GetLatestTarget().Version)
-		fmt.Println("Status:          Update available")
-		if change := osChange(currentTarget, targets.GetLatestTarget()); change != "" {
-			fmt.Println("OS update:      ", change)
+	if latest := targets.GetLatestTarget(); currentTarget.ID != latest.ID {
+		fmt.Println("Latest version: ", latest.Version)
+		if rolledBack(latest) {
+			fmt.Println("Status:          Rolled back from the latest version; update skips it")
+		} else {
+			fmt.Println("Status:          Update available")
+			if change := osChange(currentTarget, latest); change != "" {
+				fmt.Println("OS update:      ", change)
+			}
 		}
 	} else if currentStatus.AreAppsHealthy() {
 		fmt.Println("Status:          Up-to-date")
