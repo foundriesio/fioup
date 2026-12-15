@@ -29,6 +29,14 @@ jobs:
         uses: actions/checkout@v7
       - run: make test
 
+  root-test:
+    name: Root tests (real OSTree)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - run: make test-root
+
   e2e-test-granular:
     name: End-to-end tests using granular commands
     runs-on: ubuntu-latest
