@@ -6,6 +6,7 @@ package state
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/foundriesio/fioup/internal/db"
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/internal/osupdate"
+	"github.com/foundriesio/fioup/pkg/bootloader"
 	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/foundriesio/fioup/pkg/target"
@@ -84,19 +86,44 @@ func (s *simSysroot) DeploymentDir(_ context.Context, hash string) (string, erro
 	return "/sysroot/ostree/deploy/lmp/deploy/" + hash + ".0", nil
 }
 
+func (s *simSysroot) ReadFile(_ context.Context, hash, path string) ([]byte, error) {
+	if path != bootloader.VersionFile {
+		return nil, fs.ErrNotExist
+	}
+	return []byte("bootfirmware_version=" + hash[:1]), nil
+}
+
 func (s *simSysroot) DeleteRef(context.Context, string) error {
 	s.ref = ""
 	return nil
 }
 
-type recordingBootloader struct{ calls []string }
+type recordingBootloader struct {
+	calls      []string
+	verifyErr  error
+	updateErr  error
+	installErr error
+	// version is what VerifyDeploy read as the target's boot firmware.
+	version string
+}
 
-func (b *recordingBootloader) UpdateNotify() error { b.calls = append(b.calls, "update"); return nil }
+func (b *recordingBootloader) UpdateNotify() error {
+	b.calls = append(b.calls, "update")
+	return b.updateErr
+}
 func (b *recordingBootloader) InstallNotify(dir string) error {
 	b.calls = append(b.calls, "install:"+dir)
-	return nil
+	return b.installErr
 }
-func (b *recordingBootloader) SetBootOK() error { b.calls = append(b.calls, "bootok"); return nil }
+func (b *recordingBootloader) SetBootOK() error          { b.calls = append(b.calls, "bootok"); return nil }
+func (b *recordingBootloader) BootFwUpdatePending() bool { return false }
+func (b *recordingBootloader) VerifyDeploy(targetVersion func() ([]byte, error)) error {
+	data, err := targetVersion()
+	if err == nil {
+		b.version = string(data)
+	}
+	return b.verifyErr
+}
 
 type simRunner struct {
 	update.Runner
