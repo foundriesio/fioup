@@ -189,6 +189,7 @@ func (u *updater) checkUpdates(ctx context.Context) (nowait bool, err error) {
 		api.WithPreStateHandler(preStateHandler),
 		api.WithPostStateHandler(postStateHandler),
 		api.WithFetchProgressHandler(update.GetFetchProgressPrinter(update.WithIndentation(8))),
+		api.WithOSFetchProgressHandler(osProgressPrinter(8)),
 		api.WithInstallProgressHandler(update.GetInstallProgressPrinter(update.WithIndentation(8))),
 		api.WithStartProgressHandler(appStartHandler),
 		api.WithFetchWorkers(u.opts.workers))

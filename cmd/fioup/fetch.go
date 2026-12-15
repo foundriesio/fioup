@@ -52,6 +52,7 @@ func doFetch(cmd *cobra.Command, opts *fetchOptions) {
 	DieNotNil(api.Fetch(cmd.Context(), config, opts.version,
 		append(updateHandlers,
 			api.WithFetchProgressHandler(update.GetFetchProgressPrinter(update.WithIndentation(8))),
+			api.WithOSFetchProgressHandler(osProgressPrinter(8)),
 			api.WithFetchWorkers(opts.workers),
 		)...,
 	))

@@ -71,3 +71,51 @@ func TestOSTreeSettings(t *testing.T) {
 		t.Errorf("set: sysroot=%q os=%q test=%v", cfg.GetSysrootPath(), cfg.GetOSName(), cfg.OSTreeTestMode())
 	}
 }
+
+func TestOSUpdatesEnabled(t *testing.T) {
+	testMode := map[string]string{PackageManagerTypeKey: "ostree+compose_apps", BootedKey: "0"}
+	t.Setenv(OSUpdatesEnv, "")
+	if loadOSTreeConfig(t, testMode).OSUpdatesEnabled() {
+		t.Error("enabled without " + OSUpdatesEnv)
+	}
+	t.Setenv(OSUpdatesEnv, "1")
+	if !loadOSTreeConfig(t, testMode).OSUpdatesEnabled() {
+		t.Error("disabled with " + OSUpdatesEnv + "=1")
+	}
+	if loadOSTreeConfig(t, map[string]string{PackageManagerTypeKey: "compose_apps"}).OSUpdatesEnabled() {
+		t.Error("enabled without OSTree")
+	}
+}
+
+func TestUseTUF(t *testing.T) {
+	osUpdates := map[string]string{PackageManagerTypeKey: "ostree+compose_apps", BootedKey: "0"}
+	for _, tc := range []struct {
+		name   string
+		values map[string]string
+		env    string
+		want   bool
+	}{
+		{"default", nil, "", false},
+		{"set", map[string]string{UseTUFKey: "1"}, "", true},
+		{"OS updates off", osUpdates, "", false},
+		{"OS updates on", osUpdates, "1", true},
+		{"OS updates on, no OSTree", nil, "1", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(OSUpdatesEnv, tc.env)
+			if got := loadOSTreeConfig(t, tc.values).UseTUF(); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGetOSTreeServer(t *testing.T) {
+	if s := loadOSTreeConfig(t, nil).GetOSTreeServer(); s != "https://updates.example.com/ostree" {
+		t.Errorf("default: got %q", s)
+	}
+	cfg := loadOSTreeConfig(t, map[string]string{OSTreeServerKey: "file:///var/ostree-repo"})
+	if s := cfg.GetOSTreeServer(); s != "file:///var/ostree-repo" {
+		t.Errorf("set: got %q", s)
+	}
+}

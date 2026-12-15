@@ -63,6 +63,9 @@ type (
 		// BootedHash is the OSTree commit of the booted deployment, or "" if
 		// OSTree is not enabled.
 		BootedHash string
+		// OSHash is the OSTree commit the update deploys, or "" if it leaves
+		// the OS alone. Init sets it.
+		OSHash string
 	}
 
 	// UpdateContext holds the state machine context

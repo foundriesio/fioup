@@ -59,11 +59,12 @@ func (s *Init) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	return err
 }
 
-// initOSUpdate adds the OS record of the update on an OSTree device, before
-// the apps are initialized; on a resume it loads the existing record. An
-// update to a target without an OSTree commit keeps the booted commit.
+// initOSUpdate adds the OS record of the update on an OSTree device with OS
+// updates on, before the apps are initialized; on a resume it loads the
+// existing record. An update to a target without an OSTree commit keeps the
+// booted commit.
 func (u *UpdateContext) initOSUpdate() error {
-	if u.Sysroot == nil || u.BootedHash == "" {
+	if u.Sysroot == nil || u.BootedHash == "" || !u.Config.OSUpdatesEnabled() {
 		return nil
 	}
 	toHash := u.ToTarget.OSTreeHash
@@ -80,5 +81,8 @@ func (u *UpdateContext) initOSUpdate() error {
 		return err
 	}
 	u.OSUpdate = r
+	if u.IsOSUpdate() {
+		u.OSHash = r.ToHash
+	}
 	return nil
 }

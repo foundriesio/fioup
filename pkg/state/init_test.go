@@ -24,7 +24,9 @@ type fakeRunner struct {
 
 func (f *fakeRunner) Status() update.Update { return update.Update{ID: f.id} }
 
-func newOSTreeContext(t *testing.T) *UpdateContext {
+// newOSTreeContext returns a context in OSTree test mode; pacman lines are
+// added to the [pacman] section of its config.
+func newOSTreeContext(t *testing.T, pacman ...string) *UpdateContext {
 	t.Helper()
 	dir := t.TempDir()
 	sota := `[tls]
@@ -32,6 +34,7 @@ server = "https://updates.example.com"
 [pacman]
 reset_apps_root = "` + dir + `"
 compose_apps_root = "` + dir + `"
+` + strings.Join(pacman, "\n") + `
 [storage]
 path = "` + dir + `"
 `
@@ -46,7 +49,8 @@ func TestInit_OSUpdateRecord(t *testing.T) {
 	hashA := strings.Repeat("a", 64)
 	hashB := strings.Repeat("b", 64)
 
-	u := newOSTreeContext(t)
+	t.Setenv(config.OSUpdatesEnv, "1")
+	u := newOSTreeContext(t, `type = "ostree+compose_apps"`, `booted = "0"`)
 	u.BootedHash = hashA
 	u.UpdateRunner = &fakeRunner{id: "u1"}
 	u.ToTarget = target.Target{ID: "t-2", Version: 2, OSTreeHash: hashB}
@@ -56,6 +60,7 @@ func TestInit_OSUpdateRecord(t *testing.T) {
 	require.Equal(t, hashB, u.OSUpdate.ToHash)
 	require.Equal(t, osupdate.PhaseNone, u.OSUpdate.Phase)
 	require.True(t, u.OSUpdate.IsOSUpdate())
+	require.Equal(t, hashB, u.OSHash)
 
 	// A resumed Init keeps the saved record.
 	u.OSUpdate.Phase = osupdate.PhaseDeploying
@@ -70,6 +75,16 @@ func TestInit_OSUpdateRecord(t *testing.T) {
 	require.NoError(t, u.initOSUpdate())
 	require.Equal(t, hashA, u.OSUpdate.ToHash)
 	require.False(t, u.OSUpdate.IsOSUpdate())
+
+	// No record with OS updates off: fioup does not manage the OS.
+	t.Setenv(config.OSUpdatesEnv, "")
+	u.OSUpdate = nil
+	u.UpdateRunner = &fakeRunner{id: "u4"}
+	u.ToTarget = target.Target{ID: "t-4", Version: 4, OSTreeHash: hashB}
+	require.NoError(t, u.initOSUpdate())
+	require.Nil(t, u.OSUpdate)
+	_, err := osupdate.Get(u.Config.GetDBPath(), "u4")
+	require.ErrorIs(t, err, osupdate.ErrNotFound)
 
 	// No record without OSTree.
 	u = &UpdateContext{UpdateRunner: &fakeRunner{id: "u3"}}

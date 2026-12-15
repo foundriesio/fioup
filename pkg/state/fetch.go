@@ -11,13 +11,16 @@ import (
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/pkg/errors"
 )
 
 type (
 	Fetch struct {
 		ProgressHandler compose.FetchProgressFunc
-		Workers         int
+		// OSProgressHandler gets the progress of the OS pull; nil logs it.
+		OSProgressHandler OSProgressFunc
+		Workers           int
 	}
 
 	InsufficientStorageError struct {
@@ -38,18 +41,39 @@ func (s *Fetch) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	case update.StateCreated, update.StateInitializing:
 		return fmt.Errorf("%w:  update not initialized, cannot fetch", ErrInvalidActionForState)
 	case update.StateInitialized, update.StateFetching:
-		// Update storage usage info before fetch to reflect current usage
-		if errUsage := updateCtx.getAndSetStorageUsageInfo(); errUsage != nil {
-			slog.Debug("failed to get storage usage info after fetch", "error", errUsage)
-		} else {
-			// Check for free space only if we could get current storage usage info
-			err = updateCtx.checkFreeSpace()
+		var osRemotes []ostree.Remote
+		var osRequired uint64
+		if updateCtx.IsOSUpdate() {
+			if osRemotes, err = updateCtx.osRemotes(); err == nil {
+				osRequired, err = updateCtx.osUpdateSize(ctx, osRemotes)
+			}
 			if err != nil {
-				err = fmt.Errorf("%w: %w", ErrFetchNoSpace, err)
+				err = fmt.Errorf("%w: %w", ErrFetchFailed, err)
+			}
+		}
+		// Update storage usage info before fetch to reflect current usage
+		if err == nil {
+			if errUsage := updateCtx.getAndSetStorageUsageInfo(); errUsage != nil {
+				slog.Debug("failed to get storage usage info after fetch", "error", errUsage)
+			} else {
+				// Check for free space only if we could get current storage usage info
+				err = updateCtx.checkFreeSpace(osRequired)
+				if err != nil {
+					err = fmt.Errorf("%w: %w", ErrFetchNoSpace, err)
+				}
 			}
 		}
 		// Send download started event regardless if there is enough space or not to mark the start of download attempt
 		updateCtx.SendEvent(events.DownloadStarted)
+		if err == nil && updateCtx.IsOSUpdate() {
+			// The OS first: it is the larger part, and the one most likely
+			// to run out of space.
+			if err = updateCtx.pullOS(ctx, osRemotes, s.OSProgressHandler); errors.Is(err, ostree.ErrNoSpace) {
+				err = fmt.Errorf("%w: %w", ErrFetchNoSpace, err)
+			} else if err != nil {
+				err = fmt.Errorf("%w: %w", ErrFetchFailed, err)
+			}
+		}
 		if err == nil {
 			err = updateCtx.UpdateRunner.Fetch(ctx,
 				compose.WithFetchProgress(s.ProgressHandler),
@@ -70,7 +94,9 @@ func (s *Fetch) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	return err
 }
 
-func (u *UpdateContext) checkFreeSpace() error {
+// checkFreeSpace checks for the space the apps need, plus osRequired bytes
+// for the OS.
+func (u *UpdateContext) checkFreeSpace(osRequired uint64) error {
 	updateStatus := u.UpdateRunner.Status()
 	var requiredBytes int64
 	var requiredBytesTotal uint64
@@ -81,7 +107,7 @@ func (u *UpdateContext) checkFreeSpace() error {
 		// assumption is that a given blob is not loaded at all even if it is partially fetched.
 		requiredBytes += blob.RuntimeSize
 	}
-	requiredBytesTotal = uint64(requiredBytes)
+	requiredBytesTotal = uint64(requiredBytes) + osRequired
 	u.StorageUsage.Required = &requiredBytesTotal
 	if u.StorageUsage.Required != nil && *u.StorageUsage.Required > u.StorageUsage.Available {
 		return &InsufficientStorageError{UsageInfo: u.StorageUsage}
