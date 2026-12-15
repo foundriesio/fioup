@@ -87,7 +87,8 @@ func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	}
 
 	var targetRepo target.Repo
-	if s.EnableTUF || updateCtx.Config.UseTUF() {
+	// The OS commit is trusted only from verified metadata.
+	if s.EnableTUF || updateCtx.Config.UseTUF() || updateCtx.Config.OSUpdatesEnabled() {
 		targetRepo, err = target.NewTufRepo(updateCtx.Config, updateCtx.Client, updateCtx.Config.GetHardwareID())
 	} else {
 		targetRepo, err = target.NewPlainRepo(updateCtx.Client, updateCtx.Config.GetTargetsFilepath(), updateCtx.Config.GetHardwareID())
