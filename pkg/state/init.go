@@ -9,6 +9,7 @@ import (
 
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/pkg/errors"
 )
 
@@ -25,6 +26,10 @@ func (s *Init) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	var err error
 	if updateCtx.UpdateRunner == nil {
 		updateCtx.UpdateRunner, err = update.NewUpdate(updateCtx.Config.ComposeConfig(), updateCtx.ToTarget.ID)
+	}
+
+	if err := updateCtx.initOSUpdate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInitFailed, err)
 	}
 
 	var apps []string
@@ -52,4 +57,28 @@ func (s *Init) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 		err = fmt.Errorf("%w: %w", ErrInitFailed, err)
 	}
 	return err
+}
+
+// initOSUpdate adds the OS record of the update on an OSTree device, before
+// the apps are initialized; on a resume it loads the existing record. An
+// update to a target without an OSTree commit keeps the booted commit.
+func (u *UpdateContext) initOSUpdate() error {
+	if u.Sysroot == nil || u.BootedHash == "" {
+		return nil
+	}
+	toHash := u.ToTarget.OSTreeHash
+	if toHash == "" {
+		toHash = u.BootedHash
+	}
+	dbPath := u.Config.GetDBPath()
+	updateID := u.UpdateRunner.Status().ID
+	if err := osupdate.New(dbPath, updateID, u.ToTarget.ID, u.ToTarget.Version, u.BootedHash, toHash).Insert(); err != nil {
+		return err
+	}
+	r, err := osupdate.Get(dbPath, updateID)
+	if err != nil {
+		return err
+	}
+	u.OSUpdate = r
+	return nil
 }

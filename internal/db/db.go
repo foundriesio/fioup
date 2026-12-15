@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/foundriesio/fioup/internal/targets"
 )
 
@@ -19,6 +20,10 @@ func InitializeDatabase(dbFilePath string) error {
 	err = events.CreateEventsTable(dbFilePath)
 	if err != nil {
 		return fmt.Errorf("failed to create events table %w", err)
+	}
+
+	if err := osupdate.CreateTable(dbFilePath); err != nil {
+		return err
 	}
 
 	return nil
