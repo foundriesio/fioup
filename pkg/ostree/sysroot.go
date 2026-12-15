@@ -64,6 +64,9 @@ type (
 		Undeploy(ctx context.Context, hash string) error
 		// DeploymentDir returns the directory of a commit's deployment.
 		DeploymentDir(ctx context.Context, hash string) (string, error)
+		// ReadFile returns a file of a commit in the repo; a missing file
+		// gives an error that wraps fs.ErrNotExist.
+		ReadFile(ctx context.Context, hash, path string) ([]byte, error)
 	}
 
 	sysroot struct {
