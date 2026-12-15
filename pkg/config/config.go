@@ -62,6 +62,8 @@ const (
 	RebootCommandKey                = "bootloader.reboot_command"
 	RebootSentinelDirKey            = "bootloader.reboot_sentinel_dir"
 	RebootSentinelNameKey           = "bootloader.reboot_sentinel_name"
+	RollbackModeKey                 = "bootloader.rollback_mode"
+	OSTreeUpdateBlockKey            = "pacman.ostree_update_block"
 
 	// OSUpdatesEnv turns on OS updates while they are being developed: set it
 	// to "1" to pull and deploy the target's OSTree commit.
@@ -306,6 +308,19 @@ func (c *Config) GetRebootCommand() string {
 func (c *Config) GetRebootSentinel() string {
 	return filepath.Join(c.tomlConfig.GetDefault(RebootSentinelDirKey, "/var/run/aktualizr-session"),
 		c.tomlConfig.GetDefault(RebootSentinelNameKey, "need_reboot"))
+}
+
+// GetRollbackMode returns the bootloader rollback mode, "none" by default.
+func (c *Config) GetRollbackMode() string {
+	return c.tomlConfig.GetDefault(RollbackModeKey, "none")
+}
+
+// OSTreeUpdateBlock reports whether OS deploys wait while a boot firmware
+// update waits for a reboot; on unless pacman.ostree_update_block is "0" or
+// "false", as in aklite.
+func (c *Config) OSTreeUpdateBlock() bool {
+	v := c.tomlConfig.GetDefault(OSTreeUpdateBlockKey, "1")
+	return v != "0" && v != "false"
 }
 
 // GetSysrootPath returns the OSTree sysroot path, "/" by default.

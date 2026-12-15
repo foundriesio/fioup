@@ -14,6 +14,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/internal/osupdate"
+	"github.com/foundriesio/fioup/pkg/bootloader"
 	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
 )
@@ -26,6 +27,9 @@ type Deploy struct{}
 var (
 	ErrRebootRequired = errors.New("reboot required to finish the OS update")
 	ErrOSDeployFailed = errors.New("OS deploy failed")
+	// ErrBootFwUpdatePending: a boot firmware update waits for a reboot, and
+	// OS deploys wait for it (pacman.ostree_update_block).
+	ErrBootFwUpdatePending = bootloader.ErrBootFwUpdatePending
 )
 
 func (s *Deploy) Name() ActionName { return "Deploying" }
@@ -48,6 +52,9 @@ func (s *Deploy) Execute(ctx context.Context, u *UpdateContext) error {
 	}
 	if state := u.UpdateRunner.Status().State; state != update.StateInstalled {
 		return fmt.Errorf("%w: cannot deploy the OS in state %s", ErrInvalidActionForState, state)
+	}
+	if err := u.verifyBootFw(ctx); err != nil {
+		return err
 	}
 	if err := u.deployOS(ctx); err != nil {
 		u.failOSUpdate(ctx, osupdate.PhaseFailed, err)
@@ -87,8 +94,10 @@ func (u *UpdateContext) deployOS(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// The commit is deployed: as in aklite, a failed boot firmware request
+	// does not undo it.
 	if err := u.Bootloader.InstallNotify(dir); err != nil {
-		return fmt.Errorf("bootloader install notification: %w", err)
+		slog.Error("bootloader install notification failed", "error", err)
 	}
 	r.Phase = osupdate.PhaseDeployed
 	if err := r.Save(); err != nil {
@@ -101,6 +110,32 @@ func (u *UpdateContext) deployOS(ctx context.Context) error {
 	u.setRebootSentinel(true)
 	slog.Info("The OS is deployed; reboot to finish the update", "commit", r.ToHash)
 	return nil
+}
+
+// verifyBootFw checks the boot firmware before the OS changes: while a boot
+// firmware update waits for a reboot, the deploy waits too; a target whose
+// boot firmware rollback protection refuses is marked bad and fails.
+func (u *UpdateContext) verifyBootFw(ctx context.Context) error {
+	r := u.OSUpdate
+	err := u.Bootloader.VerifyDeploy(func() ([]byte, error) {
+		return u.Sysroot.ReadFile(ctx, r.ToHash, bootloader.VersionFile)
+	})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, bootloader.ErrBootFwUpdatePending):
+		slog.Warn("A boot firmware update waits for a reboot; reboot before the OS can be updated")
+		return err
+	case errors.Is(err, bootloader.ErrBootFwRejected):
+		slog.Error("The target's boot firmware is rejected; the target is marked bad",
+			"target_id", r.TargetID, "error", err)
+		r.Bad = true
+		err = fmt.Errorf("%w: %w", ErrOSDeployFailed, err)
+		u.failOSUpdate(ctx, osupdate.PhaseFailed, err)
+		return err
+	default:
+		return err
+	}
 }
 
 // rebooted reports whether the device rebooted since the deploy started.
