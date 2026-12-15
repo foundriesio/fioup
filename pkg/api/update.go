@@ -22,12 +22,14 @@ type (
 		MaxAttempts            int
 		RequireLatest          bool
 		FetchProgressHandler   FetchProgressFunc
+		OSFetchProgressHandler OSFetchProgressFunc
 		InstallProgressHandler InstallProgressFunc
 		StartProgressHandler   StartProgressFunc
 		FetchWorkers           int
 	}
 	UpdateOpt           func(*UpdateOpts)
 	FetchProgressFunc   = compose.FetchProgressFunc
+	OSFetchProgressFunc = state.OSProgressFunc
 	InstallProgressFunc = compose.InstallProgressFunc
 	StartProgressFunc   = compose.AppStartProgress
 )
@@ -53,6 +55,14 @@ func WithInstallProgressHandler(handler InstallProgressFunc) UpdateOpt {
 func WithFetchProgressHandler(handler FetchProgressFunc) UpdateOpt {
 	return func(o *UpdateOpts) {
 		o.FetchProgressHandler = handler
+	}
+}
+
+// WithOSFetchProgressHandler sets the handler of the OS pull's progress;
+// without one, the progress is logged.
+func WithOSFetchProgressHandler(handler OSFetchProgressFunc) UpdateOpt {
+	return func(o *UpdateOpts) {
+		o.OSFetchProgressHandler = handler
 	}
 }
 
@@ -125,7 +135,8 @@ func Update(ctx context.Context, cfg *config.Config, toVersion int, options ...U
 			EnableTUF:      opts.EnableTUF,
 		},
 		&state.Init{},
-		&state.Fetch{ProgressHandler: opts.FetchProgressHandler, Workers: opts.FetchWorkers},
+		&state.Fetch{ProgressHandler: opts.FetchProgressHandler, OSProgressHandler: opts.OSFetchProgressHandler,
+			Workers: opts.FetchWorkers},
 		&state.Stop{},
 		&state.Install{ProgressHandler: opts.InstallProgressHandler},
 		&state.Start{ProgressHandler: opts.StartProgressHandler},
