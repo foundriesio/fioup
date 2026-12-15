@@ -6,6 +6,7 @@ package ostree
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 
@@ -42,7 +43,25 @@ func (s *sysroot) Deploy(ctx context.Context, hash string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.pinTestBooted(deployments); err != nil {
+		return err
+	}
 	return runOSTree(ctx, s.adminArgs("deploy", "--os="+s.osName(deployments), hash)...)
+}
+
+// pinTestBooted writes the booted commit to fioup-booted in test mode, if it
+// is not there yet. Without it, the first deployment counts as booted, and
+// after a deploy that is the new one: it would look booted with no reboot.
+func (s *sysroot) pinTestBooted(deployments []Deployment) error {
+	if !s.testMode || s.testBootedHash() != "" {
+		return nil
+	}
+	for _, d := range deployments {
+		if d.Booted {
+			return os.WriteFile(filepath.Join(s.path, BootedHashFile), []byte(d.Hash+"\n"), 0o644)
+		}
+	}
+	return nil
 }
 
 // Undeploy removes the deployments of the commit that are not booted; it does
