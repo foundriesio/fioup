@@ -11,6 +11,7 @@ import (
 
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/foundriesio/fioup/pkg/status"
 	"github.com/spf13/cobra"
@@ -30,6 +31,8 @@ type (
 		Booted *ostree.Deployment `json:"booted,omitempty"`
 		// Deployment that boots next, if it is not the booted one
 		Pending *ostree.Deployment `json:"pending,omitempty"`
+		// An OS update is deployed and waits for a reboot
+		RebootRequired bool `json:"reboot_required"`
 	}
 	statusOptions struct {
 		Format string
@@ -80,6 +83,9 @@ func doStatus(cmd *cobra.Command, opts *statusOptions) {
 		}
 		if ostreeSt.Pending != nil {
 			fmt.Printf("  Pending:\t%s (boots next)\n", ostreeSt.Pending.Hash)
+		}
+		if ostreeSt.RebootRequired {
+			fmt.Println("  Reboot required to finish the OS update")
 		}
 	}
 	fmt.Println("Current status:")
@@ -143,6 +149,10 @@ func getOSTreeStatus(cmd *cobra.Command) *ostreeStatus {
 	}
 	if len(deployments) > 0 && !deployments[0].Booted {
 		st.Pending = &deployments[0]
+	}
+	if r, err := osupdate.Current(config.GetDBPath()); err == nil && r.Phase == osupdate.PhaseDeployed {
+		bootID, err := sysroot.BootID()
+		st.RebootRequired = err == nil && bootID == r.BootID
 	}
 	return st
 }

@@ -36,8 +36,8 @@ func (s *Stop) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	updateCtx.SendEvent(events.InstallationStarted)
 
 	var appsToStop target.Apps
-	if updateCtx.Type == UpdateTypeUpdate || updateCtx.IsForcedUpdate {
-		// Stop all apps if it is a target/version update or a forced update.
+	if updateCtx.Type == UpdateTypeUpdate || updateCtx.IsForcedUpdate || updateCtx.IsOSUpdate() {
+		// Stop all apps if it is a target/version update, a forced update, or the OS changes.
 		appsToStop = updateCtx.FromTarget.Apps
 	} else {
 		// If it is a sync non-forced update, only stop the apps that are being removed or
