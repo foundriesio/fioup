@@ -32,7 +32,8 @@ RUN echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sou
   python3-pytest \
   skopeo \
   python3-yaml \
-  python3-expandvars
+  python3-expandvars \
+  ostree
 
 ENV PATH=/usr/lib/go-1.26/bin:$PATH
 
