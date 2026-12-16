@@ -23,4 +23,5 @@ docker compose \
 		-e BASE_TARGET_VERSION=${BASE_TARGET_VERSION} \
 		-e USER_TOKEN=${USER_TOKEN} \
 		-e TAG=${TAG}  \
+		-e FIOUP_E2E_OS_UPDATES=${FIOUP_E2E_OS_UPDATES:-1} \
 		fioup-e2e-test "$@"
