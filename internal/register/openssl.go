@@ -15,7 +15,7 @@ import (
 
 // Create a new EC key and CSR
 func openSSLCreateCSR(opt *RegisterOptions) (key string, csr string, err error) {
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	priv, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return "", "", err
 	}
@@ -33,7 +33,7 @@ func openSSLCreateCSR(opt *RegisterOptions) (key string, csr string, err error) 
 
 	template := x509.CertificateRequest{
 		Subject:            subj,
-		SignatureAlgorithm: x509.ECDSAWithSHA256,
+		SignatureAlgorithm: x509.ECDSAWithSHA384,
 	}
 
 	slog.Debug("Generating CSR", "factory", opt.Factory)
