@@ -46,7 +46,7 @@ func Diff(ctx context.Context, cfg *config.Config, fromVersion, toVersion int, o
 	}
 
 	var targetRepo target.Repo
-	if opts.EnableTUF {
+	if opts.EnableTUF || cfg.UseTUF() {
 		targetRepo, err = target.NewTufRepo(cfg, gwClient, cfg.GetHardwareID())
 	} else {
 		targetRepo, err = target.NewPlainRepo(gwClient, cfg.GetTargetsFilepath(), cfg.GetHardwareID())
