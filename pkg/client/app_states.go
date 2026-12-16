@@ -40,9 +40,10 @@ type (
 	}
 )
 
-// emptyOSTreeHash is reported as the OSTree commit of a device without OSTree:
-// the sha256 of an empty string.
-const emptyOSTreeHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+// EmptyOSTreeHash is the sha256 of an empty string. A device without OSTree
+// reports it as its OSTree commit, and update-server gives it to updates
+// without an OS: it means no OS commit.
+const EmptyOSTreeHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 func (c *GatewayClient) initAppStateReporter() {
 	if b, err := os.ReadFile(c.lastAppStatesFile); err == nil {
@@ -66,7 +67,7 @@ func (c *GatewayClient) ReportAppStates(ctx context.Context, cfg *compose.Config
 	}
 	ostreeHash := c.ostreeHash
 	if ostreeHash == "" {
-		ostreeHash = emptyOSTreeHash
+		ostreeHash = EmptyOSTreeHash
 	}
 	statusToReport := AppStates{
 		Ostree:     ostreeHash,
