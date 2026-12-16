@@ -9,6 +9,8 @@ import (
 	"os"
 	"slices"
 	"strconv"
+
+	"github.com/foundriesio/fioup/pkg/client"
 )
 
 type (
@@ -62,9 +64,10 @@ var (
 const TargetFormatOSTree = "OSTREE"
 
 // ostreeHashOf returns the OSTree commit of a target, given its custom fields
-// and its hex sha256 hash, or "" if the target is not in the OSTREE format.
+// and its hex sha256 hash, or "" if the target is not in the OSTREE format or
+// has the placeholder of an update without an OS.
 func ostreeHashOf(custom Custom, sha256Hex string) string {
-	if custom.TargetFormat != TargetFormatOSTree {
+	if custom.TargetFormat != TargetFormatOSTree || sha256Hex == client.EmptyOSTreeHash {
 		return ""
 	}
 	return sha256Hex

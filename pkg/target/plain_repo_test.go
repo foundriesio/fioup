@@ -5,6 +5,8 @@ package target
 
 import (
 	"testing"
+
+	"github.com/foundriesio/fioup/pkg/client"
 )
 
 const (
@@ -33,6 +35,14 @@ func TestLoadTargetsOSTreeHash(t *testing.T) {
 	          "version": "11",
 	          "hardwareIds": ["intel-corei7-64"]
 	        }
+	      },
+	      "intel-corei7-64-lmp-12": {
+	        "hashes": {"sha256": "` + client.EmptyOSTreeHash + `"},
+	        "custom": {
+	          "version": "12",
+	          "targetFormat": "OSTREE",
+	          "hardwareIds": ["intel-corei7-64"]
+	        }
 	      }
 	    }
 	  }
@@ -51,6 +61,10 @@ func TestLoadTargetsOSTreeHash(t *testing.T) {
 	}
 	if other := targets.GetTargetByVersion(11); other.IsUnknown() || other.OSTreeHash != "" {
 		t.Errorf("target without targetFormat: %+v, want no OSTree hash", other)
+	}
+	// update-server gives an update without an OS the hash of empty input.
+	if appsOnly := targets.GetTargetByVersion(12); appsOnly.IsUnknown() || appsOnly.OSTreeHash != "" {
+		t.Errorf("target with the placeholder hash: %+v, want no OSTree hash", appsOnly)
 	}
 }
 
