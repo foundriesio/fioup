@@ -1,5 +1,7 @@
 #!/usr/bin/make -f
 
+export PATH:=/usr/lib/go-1.26/bin:$(PATH)
+
 %:
 	dh $@ --buildsystem=makefile
 
