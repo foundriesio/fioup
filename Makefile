@@ -11,7 +11,7 @@ COMMIT  ?= $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo "none")
 DATE    := $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
 LDFLAGS := -X '$(PKG).Version=$(VERSION)' -X '$(PKG).Commit=$(COMMIT)' -X '$(PKG).Date=$(DATE)'
 
-.PHONY: all build clean test format manpages bash-completion
+.PHONY: all build clean test test-root format manpages bash-completion
 
 all: build manpages bash-completion
 
@@ -37,6 +37,12 @@ check: format
 
 test:
 	@go test -tags $(TAGS) ./pkg/...
+
+# Runs the tests that need root and the ostree command, in a container.
+test-root:
+	docker run --rm --privileged --tmpfs /tmp:exec -e DEBIAN_FRONTEND=noninteractive \
+		-v $(CURDIR):/src -w /src golang:1.25-trixie sh -c \
+		'apt-get update -qq && apt-get install -y -qq ostree >/dev/null && go test -tags $(TAGS) ./pkg/ostree/...'
 
 test-e2e-single-command:
 	pytest test/e2e/e2e-test.py --maxfail=1 -vv -k 'test_incremental_updates[False-False-True'

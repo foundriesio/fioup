@@ -54,7 +54,12 @@ const (
 	ComposeAppsProxyCaKey           = "import.tls_cacert_path"
 	ComposeAppsPruneUnusedImagesKey = "pacman.prune_unused_images"
 	UseTUFKey                       = "pacman.use_tuf" // "1" to verify targets with TUF metadata
+	PackageManagerTypeKey           = "pacman.type"    // OS updates need it to contain "ostree"
+	OSNameKey                       = "pacman.os"      // OSTree OS name; default: the booted deployment's
+	SysrootKey                      = "pacman.sysroot" // OSTree sysroot path
+	BootedKey                       = "pacman.booted"  // "0": not booted from the sysroot (test mode)
 
+	DefaultSysroot                  = "/"
 	StorageDefaultDir               = "/var/sota"
 	StorageDefaultDBPath            = "sql.db"
 	DefaultConfigFilename           = "sota.toml"
@@ -233,6 +238,40 @@ func (c *Config) SetClientForProxy(client proxyHTTPClient) {
 	if c.proxyProvider != nil {
 		c.proxyProvider.client = client
 	}
+}
+
+// ostreeBootedFile exists when the system is booted from an OSTree deployment.
+var ostreeBootedFile = "/run/ostree-booted"
+
+// OSTreeEnabled reports whether fioup manages the OS through OSTree: pacman.type
+// contains "ostree", and the system is booted from OSTree or pacman.booted is
+// "0" (test mode, with a sysroot that is not the booted one).
+func (c *Config) OSTreeEnabled() bool {
+	if !strings.Contains(c.tomlConfig.GetDefault(PackageManagerTypeKey, ""), "ostree") {
+		return false
+	}
+	if c.OSTreeTestMode() {
+		return true
+	}
+	_, err := os.Stat(ostreeBootedFile)
+	return err == nil
+}
+
+// OSTreeTestMode reports whether pacman.booted is "0": the sysroot is not the
+// booted one, and the booted deployment is simulated.
+func (c *Config) OSTreeTestMode() bool {
+	return c.tomlConfig.GetDefault(BootedKey, "1") == "0"
+}
+
+// GetSysrootPath returns the OSTree sysroot path, "/" by default.
+func (c *Config) GetSysrootPath() string {
+	return c.tomlConfig.GetDefault(SysrootKey, DefaultSysroot)
+}
+
+// GetOSName returns the configured OSTree OS name, or "" to use the booted
+// deployment's.
+func (c *Config) GetOSName() string {
+	return c.tomlConfig.GetDefault(OSNameKey, "")
 }
 
 func (c *Config) GetImagePruningFlag() bool {

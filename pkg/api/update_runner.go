@@ -12,6 +12,7 @@ import (
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/pkg/client"
 	"github.com/foundriesio/fioup/pkg/config"
+	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/foundriesio/fioup/pkg/state"
 	"github.com/foundriesio/fioup/pkg/target"
 )
@@ -83,6 +84,18 @@ func (sm *UpdateRunner) Run(ctx context.Context, cfg *config.Config) error {
 		sm.ctx.EventSender = eventSender
 		eventSender.Start()
 		defer eventSender.Stop()
+	}
+
+	if sm.ctx.Sysroot == nil {
+		sm.ctx.Sysroot = ostree.NewFromConfig(cfg)
+	}
+	if sm.ctx.Sysroot != nil {
+		if booted, err := sm.ctx.Sysroot.Booted(ctx); err == nil {
+			sm.ctx.BootedHash = booted.Hash
+			gwClient.SetOSTreeHash(booted.Hash)
+		} else {
+			slog.Warn("failed to get the booted OSTree deployment", "error", err)
+		}
 	}
 
 	// TODO: add an option to turn on/off sysinfo upload

@@ -144,9 +144,10 @@ func (r *plainRepo) loadTargets(targetsData []byte) error {
 		}
 		if isValidTarget {
 			r.targets = append(r.targets, Target{
-				ID:      targetName,
-				Version: version,
-				Apps:    apps,
+				ID:         targetName,
+				Version:    version,
+				Apps:       apps,
+				OSTreeHash: ostreeHashOf(targetValue.Custom, targetValue.Hashes["sha256"]),
 			})
 		}
 	}

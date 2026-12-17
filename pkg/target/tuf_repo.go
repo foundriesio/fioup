@@ -4,6 +4,7 @@
 package target
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -136,9 +137,10 @@ func (r *tufRepo) loadTargets() error {
 		}
 		if isValidTarget {
 			r.targets = append(r.targets, Target{
-				ID:      id,
-				Version: version,
-				Apps:    apps,
+				ID:         id,
+				Version:    version,
+				Apps:       apps,
+				OSTreeHash: ostreeHashOf(targetDetails, hex.EncodeToString(targetValue.Hashes["sha256"])),
 			})
 		}
 	}

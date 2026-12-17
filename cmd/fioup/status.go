@@ -6,10 +6,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
+	"github.com/foundriesio/fioup/pkg/ostree"
 	"github.com/foundriesio/fioup/pkg/status"
 	"github.com/spf13/cobra"
 )
@@ -21,6 +23,13 @@ type (
 		CurrentStatus *status.CurrentStatus `json:"current_status"`
 		// Status of a pending or last update operation, if any
 		UpdateStatus *status.UpdateStatus `json:"update_status,omitempty"`
+		// OSTree deployments, if the OS is managed through OSTree
+		OSTree *ostreeStatus `json:"ostree,omitempty"`
+	}
+	ostreeStatus struct {
+		Booted *ostree.Deployment `json:"booted,omitempty"`
+		// Deployment that boots next, if it is not the booted one
+		Pending *ostree.Deployment `json:"pending,omitempty"`
 	}
 	statusOptions struct {
 		Format string
@@ -54,14 +63,24 @@ func doStatus(cmd *cobra.Command, opts *statusOptions) {
 	DieNotNil(err, "failed to get current status")
 	us, err := status.GetUpdateStatus(config.ComposeConfig())
 	DieNotNil(err, "failed to get update status")
+	ostreeSt := getOSTreeStatus(cmd)
 
 	if opts.Format == "json" {
-		if b, err := json.Marshal(statusReport{CurrentStatus: cs, UpdateStatus: us}); err != nil {
+		if b, err := json.Marshal(statusReport{CurrentStatus: cs, UpdateStatus: us, OSTree: ostreeSt}); err != nil {
 			DieNotNil(err, "failed to marshal status report")
 		} else {
 			fmt.Println(string(b))
 		}
 		return
+	}
+	if ostreeSt != nil {
+		fmt.Println("OSTree:")
+		if ostreeSt.Booted != nil {
+			fmt.Printf("  Booted:\t%s\n", ostreeSt.Booted.Hash)
+		}
+		if ostreeSt.Pending != nil {
+			fmt.Printf("  Pending:\t%s (boots next)\n", ostreeSt.Pending.Hash)
+		}
 	}
 	fmt.Println("Current status:")
 	fmt.Printf("  Target ID:\t%s\n", cs.TargetID)
@@ -102,4 +121,28 @@ func doStatus(cmd *cobra.Command, opts *statusOptions) {
 	if ongoing {
 		fmt.Printf("  Progress:\t%d\n", us.Progress)
 	}
+}
+
+// getOSTreeStatus returns the booted and pending OSTree deployments, or nil if
+// OSTree is not enabled.
+func getOSTreeStatus(cmd *cobra.Command) *ostreeStatus {
+	sysroot := ostree.NewFromConfig(config)
+	if sysroot == nil {
+		return nil
+	}
+	deployments, err := sysroot.Deployments(cmd.Context())
+	if err != nil {
+		slog.Warn("failed to get OSTree deployments", "error", err)
+		return nil
+	}
+	st := &ostreeStatus{}
+	for i := range deployments {
+		if deployments[i].Booted {
+			st.Booted = &deployments[i]
+		}
+	}
+	if len(deployments) > 0 && !deployments[0].Booted {
+		st.Pending = &deployments[0]
+	}
+	return st
 }

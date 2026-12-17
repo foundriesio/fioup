@@ -308,11 +308,20 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 	u.FromTarget = target.UnknownTarget
 	lastUpdate, err := update.GetLastSuccessfulUpdate(u.Config.ComposeConfig())
 	if err != nil {
+		// Before the first update, the device runs the OS it was flashed with:
+		// its current target is the newest one with the booted commit.
+		if t := u.Targets.GetLatestTargetByOSTreeHash(u.BootedHash); !t.IsUnknown() {
+			slog.Debug("no last successful update; current target found by the booted OSTree commit",
+				"target_id", t.ID, "ostree_hash", u.BootedHash)
+			u.FromTarget = t
+			return nil
+		}
 		return fmt.Errorf("no last successful update found: %w", err)
 	}
 	if target := u.Targets.GetTargetByID(lastUpdate.ClientRef); !target.IsUnknown() {
 		target.ShortlistAppsByURI(lastUpdate.URIs)
 		u.FromTarget = target
+		u.warnIfOSDiffers()
 		return nil
 	}
 	slog.Debug("no target found in the targets list for the current target ID," +
@@ -323,6 +332,16 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 		return nil
 	} else {
 		return fmt.Errorf("failed to compose current target from last successful update: %w", err)
+	}
+}
+
+// warnIfOSDiffers logs when the booted OS is not the current target's. fioup
+// does not update the OS yet, so it only updates the target's apps.
+func (u *UpdateContext) warnIfOSDiffers() {
+	if u.BootedHash != "" && u.FromTarget.OSTreeHash != "" && u.FromTarget.OSTreeHash != u.BootedHash {
+		slog.Warn("the booted OSTree commit is not the current target's; only apps are updated",
+			"target_id", u.FromTarget.ID, "target_ostree_hash", u.FromTarget.OSTreeHash,
+			"booted_ostree_hash", u.BootedHash)
 	}
 }
 
