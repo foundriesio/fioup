@@ -31,7 +31,8 @@ RUN apt-get update && apt-get -y install --no-install-suggests --no-install-reco
   python3-pytest \
   skopeo \
   python3-yaml \
-  python3-expandvars
+  python3-expandvars \
+  ostree
 
 RUN git config --global --add safe.directory .
 
