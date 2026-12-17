@@ -9,6 +9,10 @@
 # It "boots" the deployment that boots next, as after a good reboot. With
 # --rollback it keeps the booted one, as a bootloader that rolls back does.
 # Either way the boot ID changes, which tells fioup the device rebooted.
+#
+# With FIOUP_TEST_BOOTENV set (see fake-bootenv.sh), it also updates the boot
+# firmware as the bootloader does: if bootupgrade_available is 1, the
+# bootfirmware_version of the deployment that boots becomes the current one.
 set -eu
 
 rollback=0
@@ -27,5 +31,15 @@ if [ "$rollback" -eq 0 ]; then
 		exit 1
 	fi
 	printf '%s\n' "$next" >"$sysroot/fioup-booted"
+
+	env=${FIOUP_TEST_BOOTENV:-}
+	if [ -n "$env" ] && [ "$(cat "$env/bootupgrade_available" 2>/dev/null)" = "1" ]; then
+		version=$(ostree cat --repo="$sysroot/ostree/repo" "$next" /usr/lib/firmware/version.txt 2>/dev/null |
+			sed -n 's/^bootfirmware_version=//p' | head -n 1)
+		if [ -n "$version" ]; then
+			printf '%s\n' "$version" >"$env/bootfirmware_version"
+		fi
+		printf '0\n' >"$env/bootupgrade_available"
+	fi
 fi
 cat /proc/sys/kernel/random/uuid >"$sysroot/fioup-boot-id"
