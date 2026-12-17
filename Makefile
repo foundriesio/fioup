@@ -38,11 +38,13 @@ check: format
 test:
 	@go test -tags $(TAGS) ./cmd/... ./pkg/... ./internal/...
 
-# Runs the tests that need root and the ostree command, in a container.
+# Runs the tests that need root and the ostree command, in a container: the
+# real sysroot tests, and the boot firmware tests with a fake bootloader
+# environment (test/fixtures/fake-bootenv.sh).
 test-root:
 	docker run --rm --privileged --tmpfs /tmp:exec -e DEBIAN_FRONTEND=noninteractive \
 		-v $(CURDIR):/src -w /src golang:1.26-trixie sh -c \
-		'apt-get update -qq && apt-get install -y -qq ostree >/dev/null && go test -tags $(TAGS) ./pkg/ostree/...'
+		'apt-get update -qq && apt-get install -y -qq ostree >/dev/null && go test -tags $(TAGS) ./pkg/ostree/... ./pkg/state/...'
 
 test-e2e-single-command:
 	pytest test/e2e/e2e-test.py --maxfail=1 -vv -k 'test_incremental_updates[False-False-True'
