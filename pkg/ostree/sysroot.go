@@ -46,6 +46,17 @@ type (
 		HasCommit(hash string) (bool, error)
 		// BootID returns the ID of the current boot; it changes on every boot.
 		BootID() (string, error)
+
+		// RepoPath returns the path of the sysroot's repo.
+		RepoPath() string
+		// Pull fetches a commit into the repo, from the first remote that works.
+		Pull(ctx context.Context, hash string, remotes []Remote, progress func(PullProgress)) error
+		// UpdateSize estimates the storage a pull from one commit to another needs.
+		UpdateSize(ctx context.Context, from, to string, remotes []Remote) (UpdateSize, error)
+		// SetRef points a ref at a commit, which keeps it from being pruned.
+		SetRef(ctx context.Context, name, hash string) error
+		// DeleteRef removes a ref; a missing ref is not an error.
+		DeleteRef(ctx context.Context, name string) error
 	}
 
 	sysroot struct {
