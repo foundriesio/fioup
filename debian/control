@@ -6,7 +6,7 @@ Uploaders: Andy Doan <andy@foundries.io>, Andre Detsch <andre.detsch@foundries.i
 Rules-Requires-Root: no
 Build-Depends: debhelper-compat (= 13),
                dh-sequence-bash-completion,
-               golang,
+               golang-1.26-go,
 Testsuite: autopkgtest-pkg-go
 Standards-Version: 4.7.0
 Vcs-Browser: https://github.com/foundriesio/fioup

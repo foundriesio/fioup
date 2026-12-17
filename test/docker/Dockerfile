@@ -6,7 +6,8 @@ ARG SRC_DIR=$PWD
 
 # It is important to run these in the same RUN command, because otherwise
 # Docker layer caching breaks us
-RUN apt-get update && apt-get -y install --no-install-suggests --no-install-recommends \
+RUN echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list && \
+  apt-get update && apt-get -y install --no-install-suggests --no-install-recommends \
   apt-transport-https \
   apt-utils \
   bash \
@@ -27,11 +28,13 @@ RUN apt-get update && apt-get -y install --no-install-suggests --no-install-reco
   sudo \
   shellcheck \
   python3-docker \
-  golang \
+  golang-1.26-go \
   python3-pytest \
   skopeo \
   python3-yaml \
   python3-expandvars
+
+ENV PATH=/usr/lib/go-1.26/bin:$PATH
 
 RUN git config --global --add safe.directory .
 
@@ -77,6 +80,6 @@ WORKDIR /build_composeapp
 ENV STOREROOT=/var/lib/docker/reset-apps
 ENV COMPOSEROOT=/var/sota/compose-apps
 # Keep in step with the composeapp version in go.mod
-ARG COMPOSEAPP_VERSION=v97.0.2
+ARG COMPOSEAPP_VERSION=v97.1.1
 RUN git clone https://github.com/foundriesio/composeapp.git && \
     cd composeapp && git checkout ${COMPOSEAPP_VERSION} && make && cp ./bin/composectl /usr/bin/
