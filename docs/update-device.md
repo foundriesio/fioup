@@ -91,3 +91,34 @@ reserved_storage = "2GiB"
 set, the percentage watermark is ignored and a warning is logged. Use
 `reserved_storage` on devices with large data partitions where a fixed
 absolute reserve is more meaningful than a percentage.
+
+### Run a Program at Each Update Step
+
+`fioup` can run a program at each step of an update, as `aktualizr-lite`
+does. Set `pacman.callback_program` to its path:
+
+```toml
+[pacman]
+callback_program = "/var/sota/callback.sh"
+```
+
+`fioup` waits for the program to exit, with no timeout, so the program can
+hold an update back. For example, it can wait on `install-pre` until no job
+is running before `fioup` stops the apps. A non-zero exit is logged and the
+update carries on.
+
+The program gets these environment variables:
+
+* `MESSAGE`: `check-for-update-pre`, `check-for-update-post`,
+  `download-pre`, `download-post`, `install-pre`, `install-final-pre` or
+  `install-post`.
+* `CURRENT_TARGET_NAME`: the running Target, if known.
+* `INSTALL_TARGET_NAME`: the Target being installed, if known.
+* `RESULT`: on the `-post` messages, `OK` or `FAILED`, followed by the error
+  on `check-for-update-post`. `install-post` sends
+  `NEEDS_COMPLETION` after `fioup install` when the apps are left for
+  `fioup start`. `install-final-pre` runs before `fioup start` starts apps
+  installed by an earlier run.
+
+The daemon reads the configuration when it starts, so restart it after
+setting the option.

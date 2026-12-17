@@ -33,6 +33,8 @@ func (s *Stop) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 			currentState, update.StateFetched, update.StateInstalling)
 	}
 	// Installation starts from stopping of the required apps
+	updateCtx.runCallback(ctx, CallbackInstallPre, "")
+	updateCtx.installStarted = true
 	updateCtx.SendEvent(events.InstallationStarted)
 
 	var appsToStop target.Apps
@@ -77,6 +79,7 @@ func (s *Stop) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 		} else {
 			slog.Error("failed to get current app statuses after stop failure", "error", errStatus)
 		}
+		updateCtx.runCallback(ctx, CallbackInstallPost, CallbackResultFailed)
 		updateCtx.SendEvent(events.InstallationCompleted, err)
 		err = fmt.Errorf("%w: %w", ErrStopAppsFailed, err)
 	}

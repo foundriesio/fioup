@@ -71,6 +71,9 @@ type (
 		StorageUsage *StorageStat
 
 		UpdateRunner update.Runner
+
+		// installStarted is set once install-pre has run in this process
+		installStarted bool
 	}
 
 	StorageStat struct {

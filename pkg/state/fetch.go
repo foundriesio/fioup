@@ -49,6 +49,7 @@ func (s *Fetch) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 			}
 		}
 		// Send download started event regardless if there is enough space or not to mark the start of download attempt
+		updateCtx.runCallback(ctx, CallbackDownloadPre, "")
 		updateCtx.SendEvent(events.DownloadStarted)
 		if err == nil {
 			err = updateCtx.UpdateRunner.Fetch(ctx,
@@ -63,6 +64,7 @@ func (s *Fetch) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 				slog.Debug("failed to get storage usage info after fetch", "error", errInfo)
 			}
 		}
+		updateCtx.runCallback(ctx, CallbackDownloadPost, callbackResult(err))
 		updateCtx.SendEvent(events.DownloadCompleted, err)
 	default:
 		updateCtx.AlreadyFetched = true
