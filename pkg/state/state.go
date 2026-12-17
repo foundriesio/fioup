@@ -13,6 +13,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/foundriesio/fioup/pkg/client"
 	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
@@ -75,6 +76,9 @@ type (
 		StorageUsage *StorageStat
 		// Sysroot is the OSTree sysroot, or nil if OSTree is not enabled.
 		Sysroot ostree.Sysroot
+		// OSUpdate is the OS side of the current update, set by Check if an
+		// OS update is in progress, and by Init.
+		OSUpdate *osupdate.Record
 
 		UpdateRunner update.Runner
 	}

@@ -36,7 +36,7 @@ check: format
 	$(LINTER) run
 
 test:
-	@go test -tags $(TAGS) ./pkg/...
+	@go test -tags $(TAGS) ./pkg/... ./internal/...
 
 # Runs the tests that need root and the ostree command, in a container.
 test-root:

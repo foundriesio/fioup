@@ -44,6 +44,8 @@ type (
 		// HasCommit reports whether the repo holds the whole commit: its
 		// commit object is present and it is not marked partial.
 		HasCommit(hash string) (bool, error)
+		// BootID returns the ID of the current boot; it changes on every boot.
+		BootID() (string, error)
 	}
 
 	sysroot struct {
@@ -58,6 +60,13 @@ type (
 // commit in test mode. Tests write it to simulate a reboot into a deployment,
 // or a rollback.
 const BootedHashFile = "fioup-booted"
+
+// BootIDFile is the file, relative to the sysroot, that holds the boot ID in
+// test mode, if it exists. Tests change it to simulate a reboot.
+const BootIDFile = "fioup-boot-id"
+
+// bootIDPath is the kernel's ID of the current boot.
+var bootIDPath = "/proc/sys/kernel/random/boot_id"
 
 var (
 	ErrNotBooted = errors.New("not booted from an OSTree deployment")
@@ -140,6 +149,29 @@ func (s *sysroot) HasCommit(hash string) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+func (s *sysroot) BootID() (string, error) {
+	path := bootIDPath
+	if s.testMode {
+		if p := filepath.Join(s.path, BootIDFile); fileExists(p) {
+			path = p
+		}
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("failed to read the boot ID: %w", err)
+	}
+	id := strings.TrimSpace(string(b))
+	if id == "" {
+		return "", fmt.Errorf("empty boot ID in %s", path)
+	}
+	return id, nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // testBootedHash returns the commit in <sysroot>/fioup-booted, or "".
