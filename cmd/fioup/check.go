@@ -133,6 +133,9 @@ func printJsonResult(targets target.Targets, currentStatus *status.CurrentStatus
 func printTextResult(targets target.Targets, currentStatus *status.CurrentStatus) {
 	for _, t := range targets.GetSortedList() {
 		fmt.Printf("%d [%s]\n", t.Version, t.ID)
+		if t.OSTreeHash != "" && config.OSUpdatesEnabled() {
+			fmt.Printf("    %-20s%s\n", "OSTree commit", t.OSTreeHash)
+		}
 		for _, app := range t.Apps {
 			fmt.Printf("    %-20s%s\n", app.Name, app.URI)
 		}
@@ -144,6 +147,9 @@ func printTextResult(targets target.Targets, currentStatus *status.CurrentStatus
 	if currentTarget.ID != targets.GetLatestTarget().ID {
 		fmt.Println("Latest version: ", targets.GetLatestTarget().Version)
 		fmt.Println("Status:          Update available")
+		if change := osChange(currentTarget, targets.GetLatestTarget()); change != "" {
+			fmt.Println("OS update:      ", change)
+		}
 	} else if currentStatus.AreAppsHealthy() {
 		fmt.Println("Status:          Up-to-date")
 	} else {
