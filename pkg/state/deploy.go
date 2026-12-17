@@ -14,6 +14,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
 	"github.com/foundriesio/fioup/internal/osupdate"
+	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
 )
 
@@ -130,7 +131,11 @@ func (u *UpdateContext) failOSUpdate(ctx context.Context, phase osupdate.Phase, 
 // setRebootSentinel creates or removes the file that tells other services,
 // as with aklite, that the device must reboot.
 func (u *UpdateContext) setRebootSentinel(on bool) {
-	path := u.Config.GetRebootSentinel()
+	setRebootSentinel(u.Config, on)
+}
+
+func setRebootSentinel(cfg *config.Config, on bool) {
+	path := cfg.GetRebootSentinel()
 	var err error
 	if on {
 		if err = os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
