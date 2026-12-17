@@ -10,6 +10,7 @@ import (
 
 	"github.com/foundriesio/fioup/internal/db"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/pkg/bootloader"
 	"github.com/foundriesio/fioup/pkg/client"
 	"github.com/foundriesio/fioup/pkg/config"
 	"github.com/foundriesio/fioup/pkg/ostree"
@@ -88,6 +89,9 @@ func (sm *UpdateRunner) Run(ctx context.Context, cfg *config.Config) error {
 
 	if sm.ctx.Sysroot == nil {
 		sm.ctx.Sysroot = ostree.NewFromConfig(cfg)
+	}
+	if sm.ctx.Bootloader == nil {
+		sm.ctx.Bootloader = bootloader.None()
 	}
 	if sm.ctx.Sysroot != nil {
 		if booted, err := sm.ctx.Sysroot.Booted(ctx); err == nil {
