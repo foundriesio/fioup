@@ -82,6 +82,7 @@ func (c *GatewayClient) initHwinfo() {
 	path, err := exec.LookPath("lshw")
 	if err != nil {
 		slog.Debug("lshw not available. Will not publish hardware-info")
+		return
 	}
 
 	cmd := exec.Command(path, "-json", "-notime")
