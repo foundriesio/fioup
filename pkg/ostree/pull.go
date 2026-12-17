@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os/exec"
@@ -139,4 +140,21 @@ func outputOSTree(ctx context.Context, args ...string) (string, error) {
 		return "", fmt.Errorf("ostree %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
 	return string(out), nil
+}
+
+// ReadFile returns a file of a commit in the repo. A missing file gives an
+// error that wraps fs.ErrNotExist.
+func (s *sysroot) ReadFile(ctx context.Context, hash, path string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "ostree", "cat", "--repo="+s.RepoPath(), hash, path)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if strings.Contains(msg, "No such file") || strings.Contains(msg, "not found") {
+			return nil, fmt.Errorf("%s in commit %s: %w", path, hash, fs.ErrNotExist)
+		}
+		return nil, fmt.Errorf("ostree cat %s %s: %w: %s", hash, path, err, msg)
+	}
+	return out, nil
 }

@@ -116,3 +116,23 @@ func TestGetRebootCommand(t *testing.T) {
 		t.Errorf("test mode, set: got %q", c)
 	}
 }
+
+func TestBootloaderConfig(t *testing.T) {
+	cfg := loadOSTreeConfig(t, nil)
+	if m := cfg.GetRollbackMode(); m != "none" {
+		t.Errorf("default rollback mode: got %q", m)
+	}
+	if !cfg.OSTreeUpdateBlock() {
+		t.Error("deploys must wait for a boot firmware update by default")
+	}
+	cfg = loadOSTreeConfig(t, map[string]string{RollbackModeKey: "fiovb", OSTreeUpdateBlockKey: "0"})
+	if m := cfg.GetRollbackMode(); m != "fiovb" {
+		t.Errorf("rollback mode: got %q", m)
+	}
+	if cfg.OSTreeUpdateBlock() {
+		t.Error("ostree_update_block = 0 must turn the block off")
+	}
+	if loadOSTreeConfig(t, map[string]string{OSTreeUpdateBlockKey: "false"}).OSTreeUpdateBlock() {
+		t.Error("ostree_update_block = false must turn the block off")
+	}
+}
