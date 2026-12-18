@@ -10,7 +10,7 @@ fi
 version=$1
 version=${version#v} # make sure we don't do v0.1.1
 
-sed -i 's/UNRELEASED; /released; /' debian/changelog
+last_tag=$(git tag --list 'v*' --sort=-version:refname | head -n 1)
 
 DEB_IMAGE=ghcr.io/foundriesio/debuild-go-min:trixie
 
@@ -24,7 +24,7 @@ useradd -m -u $(id -u) -s /bin/bash builder
 runuser -u builder -- env \
   DEBFULLNAME="Foundries CI Bot" \
   EMAIL=bot@foundries.io \
-  gbp dch -N ${version} --ignore-branch
+  gbp dch -N ${version} --ignore-branch --release --spawn-editor=never --since=${last_tag}
 
 EOF
 
