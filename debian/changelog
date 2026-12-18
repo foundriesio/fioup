@@ -1,3 +1,29 @@
+fioup (1.6.0) unstable; urgency=medium
+
+  [ Andre Detsch ]
+  * feat(check): name tag and hardware ID if no target
+  * feat(register): add --device-api and --oauth-api
+  * docs: cover the update server
+  * docs: describe remote actions
+
+  [ dependabot[bot] ]
+  * build(deps): bump github.com/oklog/ulid/v2 from 2.1.1 to 2.1.2
+  * build(deps): bump github.com/stretchr/testify from 1.11.1 to 1.12.1
+  * build(deps): bump modernc.org/sqlite from 1.44.3 to 1.64.0
+
+  [ Andy Doan ]
+  * register: use p-384 for device keys
+
+  [ Mykhaylo Sul ]
+  * build(deps): bump composeapp to v97.1.1
+  * build(deps): bump github.com/sigstore/sigstore to v1.10.4
+  * fix(client): skip hardware-info quietly when lshw is missing
+  * build(deps): bump otlptrace to v1.48.0
+  * ci(release): publish source and written notes only
+  * fix(check): show the version of an unlisted running target
+
+ -- Foundries CI Bot <bot@foundries.io>  Fri, 18 Dec 2026 09:55:42 +0000
+
 fioup (1.5.1) unstable; urgency=medium
 
   [ Andre Detsch ]
