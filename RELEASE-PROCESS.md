@@ -18,7 +18,7 @@ The examples below release v42.0.0.
 
 2. Write `release-notes/v42.0.0.md`, which becomes the text of the GitHub release.
    Start with what the release means for a user, followed by a numbered list of the key changes.
-   Then add the sections that apply: `New features`, `Bug fixes`, `Changes`, `Upgrade notes`.
+   Then add the sections that apply: `New Features`, `Bug Fixes`, `Changes`, `Upgrade Notes`.
 
 3. Commit both files, open a PR, and merge it.
 
