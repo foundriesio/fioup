@@ -51,6 +51,20 @@ var (
 
 func (s *Check) Name() ActionName { return "Checking" }
 func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
+	if !s.UpdateTargets {
+		return s.execute(ctx, updateCtx)
+	}
+	updateCtx.runCallback(ctx, CallbackCheckPre, "")
+	err := s.execute(ctx, updateCtx)
+	result := CallbackResultOK
+	if err != nil && !errors.Is(err, ErrCheckNoUpdate) {
+		result = CallbackResultFailed + ": " + err.Error()
+	}
+	updateCtx.runCallback(ctx, CallbackCheckPost, result)
+	return err
+}
+
+func (s *Check) execute(ctx context.Context, updateCtx *UpdateContext) error {
 	var err error
 	// Set a flag to indicate if the update is forced, which will be used in later stages to determine if certain checks should be skipped
 	updateCtx.IsForcedUpdate = s.Force
