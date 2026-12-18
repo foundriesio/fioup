@@ -56,12 +56,21 @@ so each layer is stored only once. This requires:
 A systemd service, `fioup`, is created in a disabled state. This service
 can optionally be enabled after [registering](./register-device.md) a device.
 
-### GitHub Releases (Advanced)
+### Building From Source (Advanced)
 
 > [!NOTE]
 > These steps are described for a non-root user.
 
-Statically compiled binaries are created with each GitHub [release](https://github.com/foundriesio/fioup/releases).
+GitHub [releases](https://github.com/foundriesio/fioup/releases) hold the source code only.
+Building it requires Go 1.26 or newer:
+
+```
+ git clone https://github.com/foundriesio/fioup
+ cd fioup
+ CGO_ENABLED=0 make build
+```
+
+This creates a statically compiled binary, `bin/fioup`.
 The binary must be placed in the user's `PATH`. If the directory _is not_
 writable by the user, then they must manually create a symlink:
 
