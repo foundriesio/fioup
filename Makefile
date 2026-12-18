@@ -36,7 +36,7 @@ check: format
 	$(LINTER) run
 
 test:
-	@go test -tags $(TAGS) ./pkg/...
+	@go test -tags $(TAGS) ./cmd/... ./pkg/...
 
 test-e2e-single-command:
 	pytest test/e2e/e2e-test.py --maxfail=1 -vv -k 'test_incremental_updates[False-False-True'

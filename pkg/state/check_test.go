@@ -14,7 +14,7 @@ import (
 func TestCheck_VersionExtraction(t *testing.T) {
 	{
 		//  Positive test case
-		v, err := extractTargetVersion("arm64-linux-21")
+		v, err := ExtractTargetVersion("arm64-linux-21")
 		if err != nil {
 			t.Fatalf("Unexpected error: %v", err)
 		}
@@ -24,7 +24,7 @@ func TestCheck_VersionExtraction(t *testing.T) {
 	}
 	{
 		// Negative test case
-		v, err := extractTargetVersion("arm64-linux-21-main")
+		v, err := ExtractTargetVersion("arm64-linux-21-main")
 		if err == nil {
 			t.Fatalf("Expected error, got version %d", v)
 		}
