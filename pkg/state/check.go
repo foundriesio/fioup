@@ -381,7 +381,7 @@ func (u *UpdateContext) sendMetadataUpdateCompletedEvent(currentTargetsVersion, 
 }
 
 func getTargetOutOfUpdate(update *update.Update) (*target.Target, error) {
-	version, err := extractTargetVersion(update.ClientRef)
+	version, err := ExtractTargetVersion(update.ClientRef)
 	if err != nil {
 		return nil, fmt.Errorf("failed to extract target version from last successful update ClientRef: %w", err)
 	}
@@ -411,7 +411,8 @@ func parseAppURIs(appURIs []string) ([]target.App, error) {
 	return apps, nil
 }
 
-func extractTargetVersion(targetID string) (int, error) {
+// ExtractTargetVersion returns the version that ends a target ID, e.g. 42 for "raspberrypi4-64-lmp-42".
+func ExtractTargetVersion(targetID string) (int, error) {
 	parts := strings.Split(targetID, "-")
 	if len(parts) < 2 {
 		return -1, fmt.Errorf("invalid target ID format")

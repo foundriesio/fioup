@@ -6,6 +6,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/foundriesio/fioup/pkg/api"
 	"github.com/foundriesio/fioup/pkg/state"
@@ -140,7 +141,7 @@ func printTextResult(targets target.Targets, currentStatus *status.CurrentStatus
 	}
 	currentTarget := targets.GetTargetByID(currentStatus.TargetID)
 
-	fmt.Println("Current version:", currentTarget.Version)
+	fmt.Println("Current version:", currentVersion(currentTarget, currentStatus.TargetID))
 	if currentTarget.ID != targets.GetLatestTarget().ID {
 		fmt.Println("Latest version: ", targets.GetLatestTarget().Version)
 		fmt.Println("Status:          Update available")
@@ -159,4 +160,15 @@ func printTextResult(targets target.Targets, currentStatus *status.CurrentStatus
 			fmt.Println()
 		}
 	}
+}
+
+// currentVersion takes the version from the target ID if the server no longer lists the running target.
+func currentVersion(currentTarget target.Target, targetID string) string {
+	if !currentTarget.IsUnknown() {
+		return strconv.Itoa(currentTarget.Version)
+	}
+	if version, err := state.ExtractTargetVersion(targetID); err == nil {
+		return strconv.Itoa(version)
+	}
+	return targetID
 }
