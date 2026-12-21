@@ -14,7 +14,7 @@
 - Code linting check: `./dev-shell.sh make check`
 - Execute unit tests: `./dev-shell.sh make test`
 - Execute integration tests: `./dev-shell.sh make test-integration`
-- Execute E2E tests: `./dev-shell.sh make test-e2e-granular` (also `test-e2e-single-command`, `test-e2e-daemon`). These require Factory credentials via the `FACTORY`, `USER_TOKEN`, `BASE_TARGET_VERSION`, and `TAG` environment variables.
+- Execute E2E tests: `./dev-shell.sh make test-e2e-granular` (also `test-e2e-single-command`, `test-e2e-daemon`). These require Factory credentials via the `FACTORY`, `USER_TOKEN`, `BASE_TARGET_VERSION`, and `TAG` environment variables. They update the OS too, on a test sysroot in `.device/sysroot` with simulated reboots; `FIOUP_E2E_OS_UPDATES=0` tests the apps only.
 - Lint documentation prose: `vale <file>` (run `vale sync` once first)
 - Build tags in use: `disable_pkcs11` (default for build/test) and `disable_main` (for generating manpages and bash completion).
 

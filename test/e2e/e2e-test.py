@@ -43,13 +43,15 @@ if use_fioup:
         InstallTargetPullFailure = 0
         InstallNeedsRebootForBootFw = 0
         InstallOfflineRollbackOk = 0
-        InstallNeedsReboot = 0
+        InstallNeedsReboot = 100
         InstallDowngradeAttempt = 0
         InstallRollbackOk = 1 # fioup cli returns an error instead of actually doing a rollback
         InstallRollbackNeedsReboot = 0
         InstallRollbackFailed = 1
         CheckNoUpdate = 25
         StartFailed = 70
+        # fioup only: the OS deploy failed; the CLI does not roll back by itself
+        OSDeployFailed = 61
 else:
     # Aklite CLI return codes:
     class ReturnCodes:
@@ -91,6 +93,51 @@ else:
         StartFailed = 70
 
 logger = logging.getLogger(__name__)
+
+# fioup updates the OS as aklite does, on a sysroot that is not the booted one
+# (pacman.booted = 0). FIOUP_E2E_OS_UPDATES=0 tests the apps only.
+fioup_os_updates = use_fioup and os.getenv("FIOUP_E2E_OS_UPDATES", "1") == "1"
+sysroot_path = "/sysroot"
+os_name = "lmp"
+# The reboot command of the daemon, and the reboot of the CLI tests
+simulate_reboot_cmd = os.path.abspath("test/fixtures/ostree-simulate-reboot.sh")
+
+def run_cmd(cmd: List[str]) -> str:
+    sp = subprocess.run(cmd, capture_output=True)
+    assert sp.returncode == 0, f"{' '.join(cmd)}: {sp.stderr.decode('utf-8')}"
+    return sp.stdout.decode("utf-8").strip()
+
+def setup_os_updates():
+    os.environ["FIOUP_EXPERIMENTAL_OS_UPDATES"] = "1"
+    if not os.path.isdir(f"{sysroot_path}/ostree/repo"):
+        # A sysroot with a base OS that no target has, as aklite's e2e sets up
+        logger.info(f"Initializing the sysroot in {sysroot_path}...")
+        os.makedirs(sysroot_path, exist_ok=True)
+        run_cmd(["ostree", "admin", "init-fs", sysroot_path])
+        run_cmd(["ostree", "admin", "os-init", f"--sysroot={sysroot_path}", os_name])
+        tree = "/tmp/fioup-e2e-base-tree"
+        for path, content in [("usr/etc/os-release", f'ID="{os_name}"\nNAME="fioup e2e base OS"\n'),
+                              ("usr/lib/modules/0.0/vmlinuz", "kernel\n")]:
+            os.makedirs(os.path.join(tree, os.path.dirname(path)), exist_ok=True)
+            with open(os.path.join(tree, path), "w") as f:
+                f.write(content)
+        commit = run_cmd(["ostree", "commit", f"--repo={sysroot_path}/ostree/repo", f"--branch={os_name}",
+                          f"--tree=dir={tree}"])
+        run_cmd(["ostree", "admin", "deploy", f"--sysroot={sysroot_path}", f"--os={os_name}", commit])
+    # /usr/lib/sota/conf.d survives cleanup_installed_data
+    os.makedirs("/usr/lib/sota/conf.d", exist_ok=True)
+    with open("/usr/lib/sota/conf.d/z-90-ostree.toml", "w") as f:
+        f.write(f"""[pacman]
+booted = "0"
+sysroot = "{sysroot_path}"
+os = "{os_name}"
+
+[bootloader]
+reboot_command = "{simulate_reboot_cmd} {sysroot_path}"
+""")
+
+if fioup_os_updates:
+    setup_os_updates()
 
 user_token = os.getenv("USER_TOKEN")
 if not user_token:
@@ -196,8 +243,8 @@ all_primary_tag_targets = {
     Target.BrokenOstreeWithApps: Target(Target.BrokenOstreeWithApps, True, False, False, 5, primary_tag, all_apps),
 }
 
-# fioup has no ostree support, and a install rollback does never happen
-if use_fioup:
+# Without OS updates, fioup sees no OS change, and a install rollback does never happen
+if use_fioup and not fioup_os_updates:
     for t in all_primary_tag_targets:
         all_primary_tag_targets[t].install_rollback = False
         all_primary_tag_targets[t].ostree_image_version = 0
@@ -316,6 +363,10 @@ def verify_events(target_version: int, expected_events: Optional[Set[Tuple[str, 
     assert set(event_list) == set(expected_events)
 
 def sys_reboot():
+    if fioup_os_updates:
+        # aklite takes the removal of need_reboot as the reboot; fioup needs a
+        # new boot ID, and the deployment that boots next as the booted one
+        run_cmd([simulate_reboot_cmd, sysroot_path])
     need_reboot_path = "/var/run/aktualizr-session/need_reboot"
     if os.path.isfile(need_reboot_path):
         os.remove(need_reboot_path)
@@ -479,7 +530,36 @@ def cleanup_tuf_metadata():
 def cleanup_installed_data():
     if use_fioup:
         os.system("""rm -f /var/sota/updates.db /etc/sota/conf.d/* /run/secrets/* /var/sota/.last*""")
+        if fioup_os_updates:
+            os.system("""sqlite3 /var/sota/sql.db  "delete from os_updates;" ".exit" """)
     os.system("""sqlite3 /var/sota/sql.db  "delete from installed_versions;" ".exit" """)
+
+def fioup_download_events() -> Set[Tuple[str, Optional[bool]]]:
+    # fioup has the same correlation id for fetch and install operations
+    if use_fioup:
+        return {('EcuDownloadStarted', None), ('EcuDownloadCompleted', True)}
+    return set()
+
+def recover_from_failed_os_deploy(cp: subprocess.CompletedProcess, target: "Target", final_target: "Target"):
+    # aklite installs the previous target again by itself (InstallRollbackOk).
+    # fioup fails the update and leaves the OS as it is; the CLI does not roll
+    # back, so sync the current target, as for an app that fails to start.
+    assert cp.returncode == ReturnCodes.OSDeployFailed, cp.stdout.decode("utf-8")
+    verify_events(target.actual_version, {
+        ('EcuDownloadStarted', None),
+        ('EcuDownloadCompleted', True),
+        ('EcuInstallationStarted', None),
+        ('EcuInstallationCompleted', False),
+    }, False)
+    cp = invoke_aklite(['update', '--sync-current'])
+    assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
+    verify_events(final_target.actual_version, {
+        ('EcuDownloadStarted', None),
+        ('EcuDownloadCompleted', True),
+        ('EcuInstallationStarted', None),
+        ('EcuInstallationApplied', None),
+        ('EcuInstallationCompleted', True),
+    }, False)
 
 def install_with_separate_steps(target: Target, explicit_version: bool = True, do_reboot: bool = True, do_finalize: bool = True):
     cp = invoke_aklite(['check', '--json', '1'])
@@ -520,7 +600,9 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
     if delay_app_install:
         cmd.append("--install-mode=delay-app-install")
     cp = invoke_aklite(cmd)
-    if target.install_rollback:
+    if target.install_rollback and use_fioup:
+        recover_from_failed_os_deploy(cp, target, final_target)
+    elif target.install_rollback:
         assert cp.returncode == ReturnCodes.InstallRollbackOk, cp.stdout.decode("utf-8")
         verify_callback([("install-pre", ""), ("install-post", "FAILED"), ("install-pre", ""), ("install-post", "OK")])
         verify_events(target.actual_version, {
@@ -535,7 +617,7 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
     elif requires_reboot: # !install_rollback
         assert cp.returncode == ReturnCodes.InstallNeedsReboot, cp.stdout.decode("utf-8")
         verify_callback([("install-pre", ""), ("install-post", "NEEDS_COMPLETION")])
-        verify_events(target.actual_version, {
+        verify_events(target.actual_version, fioup_download_events() | {
                 ('EcuInstallationStarted', None),
                 ('EcuInstallationApplied', None),
             })
@@ -566,7 +648,7 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
             else:
                 assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
                 verify_callback([("install-final-pre", ""), ("install-post", "OK")])
-                verify_events(target.actual_version, {
+                verify_events(target.actual_version, fioup_download_events() | {
                         ('EcuInstallationStarted', None),
                         ('EcuInstallationApplied', None),
                         ('EcuInstallationCompleted', True),
@@ -701,7 +783,9 @@ def install_with_single_step(target: Target, explicit_version: bool = True, do_r
         cmd.append("--install-mode=delay-app-install")
     cp = invoke_aklite(cmd)
 
-    if target.install_rollback:
+    if target.install_rollback and use_fioup:
+        recover_from_failed_os_deploy(cp, target, final_target)
+    elif target.install_rollback:
         assert cp.returncode == ReturnCodes.InstallRollbackOk, cp.stdout.decode("utf-8")
         verify_callback([
             ("check-for-update-pre", ""), ("check-for-update-post", "OK"),
@@ -1267,7 +1351,14 @@ def test_fioup_daemon():
         logger.info(f"Updating to {target.actual_version} {target}")
         min_events_time = datetime.now(timezone.utc)
         os.environ["FIOUP_E2E_RUNONCE"] = "1"
+        previous_target = get_target_for_actual_version(aklite_current_version())
         cp = invoke_aklite(["daemon"])
+        if previous_target.ostree_image_version != target.ostree_image_version and not target.run_rollback:
+            # The daemon deployed the OS and ran its reboot command, which
+            # simulates the reboot. The next run finalizes the update.
+            assert cp.returncode == ReturnCodes.InstallNeedsReboot, cp.stdout.decode("utf-8")
+            assert aklite_current_version() == previous_target.actual_version
+            cp = invoke_aklite(["daemon"])
         if target.run_rollback:
             logger.info(f"Target {target.actual_version} is a bad target. Verifying retry and recovery behavior")
             # If bad target, check retry and "rollback" logic.
