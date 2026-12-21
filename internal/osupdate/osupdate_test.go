@@ -86,6 +86,10 @@ func TestQueries(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "u4", cur.UpdateID)
 
+	first, err := First(db)
+	require.NoError(t, err)
+	require.Equal(t, "u1", first.UpdateID)
+
 	byHash, err := ByHash(db, hashB)
 	require.NoError(t, err)
 	require.Equal(t, "u4", byHash.UpdateID)
