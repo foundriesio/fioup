@@ -59,6 +59,7 @@ const (
 	SysrootKey                      = "pacman.sysroot" // OSTree sysroot path
 	BootedKey                       = "pacman.booted"  // "0": not booted from the sysroot (test mode)
 	OSTreeServerKey                 = "pacman.ostree_server"
+	RebootCommandKey                = "bootloader.reboot_command"
 	RebootSentinelDirKey            = "bootloader.reboot_sentinel_dir"
 	RebootSentinelNameKey           = "bootloader.reboot_sentinel_name"
 
@@ -283,6 +284,21 @@ func (c *Config) GetOSTreeServer() string {
 		return s
 	}
 	return c.dgBaseURL.JoinPath("ostree").String()
+}
+
+// GetRebootCommand returns the command the daemon runs to reboot after an OS
+// deploy; an empty value means it never reboots. The default is /sbin/reboot,
+// or none in OSTree test mode, where the sysroot is not the booted system and
+// rebooting the host would prove nothing.
+func (c *Config) GetRebootCommand() string {
+	// GetDefault treats an empty value as unset; here empty means "never".
+	if c.tomlConfig.Has(RebootCommandKey) {
+		return c.tomlConfig.Get(RebootCommandKey)
+	}
+	if c.OSTreeTestMode() {
+		return ""
+	}
+	return "/sbin/reboot"
 }
 
 // GetRebootSentinel returns the file that fioup creates when the device must

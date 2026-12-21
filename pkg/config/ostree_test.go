@@ -96,3 +96,23 @@ func TestGetOSTreeServer(t *testing.T) {
 		t.Errorf("set: got %q", s)
 	}
 }
+
+func TestGetRebootCommand(t *testing.T) {
+	if c := loadOSTreeConfig(t, nil).GetRebootCommand(); c != "/sbin/reboot" {
+		t.Errorf("default: got %q", c)
+	}
+	if c := loadOSTreeConfig(t, map[string]string{RebootCommandKey: ""}).GetRebootCommand(); c != "" {
+		t.Errorf("empty: got %q, want no command", c)
+	}
+	if c := loadOSTreeConfig(t, map[string]string{RebootCommandKey: "systemctl reboot"}).GetRebootCommand(); c != "systemctl reboot" {
+		t.Errorf("set: got %q", c)
+	}
+	// Test mode never reboots the host unless the config says how.
+	if c := loadOSTreeConfig(t, map[string]string{BootedKey: "0"}).GetRebootCommand(); c != "" {
+		t.Errorf("test mode: got %q, want no command", c)
+	}
+	cfg := loadOSTreeConfig(t, map[string]string{BootedKey: "0", RebootCommandKey: "simulate-reboot"})
+	if c := cfg.GetRebootCommand(); c != "simulate-reboot" {
+		t.Errorf("test mode, set: got %q", c)
+	}
+}
