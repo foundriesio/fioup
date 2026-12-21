@@ -8,8 +8,10 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -38,6 +40,8 @@ type (
 		configApp *fioconfig.App
 
 		sleepInterval time.Duration
+		// rebootTried is set once the daemon ran the reboot command.
+		rebootTried bool
 	}
 )
 
@@ -143,6 +147,36 @@ func (u *updater) checkForCI(err error) {
 	}
 }
 
+// reboot runs the reboot command once per daemon run. If there is none, or
+// it fails, the daemon keeps reporting and checking its config, and no
+// update runs until the device reboots.
+func (u *updater) reboot() {
+	if u.rebootTried {
+		return
+	}
+	u.rebootTried = true
+	command := config.GetRebootCommand()
+	if command == "" {
+		slog.Info("No reboot command is set; reboot the device to finish the OS update")
+		return
+	}
+	// Report the deploy before the device goes down.
+	if err := events.FlushEvents(config.GetDBPath(), u.gw); err != nil {
+		slog.Warn("failed to send events before the reboot", "error", err)
+	}
+	slog.Info("Rebooting to finish the OS update", "command", command)
+	if out, err := runRebootCommand(command); err != nil {
+		slog.Error("The reboot command failed; reboot the device to finish the OS update",
+			"command", command, "error", err, "output", strings.TrimSpace(string(out)))
+	}
+}
+
+// runRebootCommand runs the reboot command; tests replace it, so that they
+// never reboot the machine they run on.
+var runRebootCommand = func(command string) ([]byte, error) {
+	return exec.Command("/bin/sh", "-c", command).CombinedOutput()
+}
+
 func (u *updater) Close() {
 	if u.sender != nil {
 		u.sender.Stop()
@@ -205,6 +239,7 @@ func (u *updater) checkUpdates(ctx context.Context) (nowait bool, err error) {
 	} else if err != nil && errors.Is(err, state.ErrRebootRequired) {
 		// Not an error, but kept: an e2e run-once exits with its code.
 		slog.Info("Waiting for a reboot to finish the OS update", "reason", err)
+		u.reboot()
 	} else if err != nil && errors.Is(err, state.ErrOSRolledBack) {
 		slog.Warn("The OS update rolled back; syncing the current target", "error", err)
 		nowait = true
