@@ -53,6 +53,9 @@ func (r *tufRepo) LoadTargets(update bool) (Targets, int, error) {
 			return nil, -1, err
 		}
 	} else {
+		if err := r.tufClient.LoadLocal(); err != nil {
+			return nil, -1, err
+		}
 		if err := r.loadTargets(); err != nil {
 			return nil, -1, err
 		}
