@@ -1,0 +1,73 @@
+// Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/pelletier/go-toml"
+)
+
+func loadOSTreeConfig(t *testing.T, values map[string]string) *Config {
+	t.Helper()
+	dir := t.TempDir()
+	tree, err := toml.TreeFromMap(nil)
+	checkErr(t, err)
+	tree.Set(ServerBaseUrlKey, "https://updates.example.com")
+	tree.Set("pacman.reset_apps_root", dir)
+	tree.Set("pacman.compose_apps_root", dir)
+	tree.Set("storage.path", dir)
+	for k, v := range values {
+		tree.Set(k, v)
+	}
+	b, err := toml.Marshal(tree)
+	checkErr(t, err)
+	checkErr(t, os.WriteFile(filepath.Join(dir, DefaultConfigFilename), b, 0o644))
+	cfg, err := NewConfig([]string{dir})
+	checkErr(t, err)
+	return cfg
+}
+
+func TestOSTreeEnabled(t *testing.T) {
+	booted := filepath.Join(t.TempDir(), "ostree-booted")
+	saved := ostreeBootedFile
+	ostreeBootedFile = booted
+	t.Cleanup(func() { ostreeBootedFile = saved })
+
+	ostreeType := map[string]string{PackageManagerTypeKey: "ostree+compose_apps"}
+	appsType := map[string]string{PackageManagerTypeKey: "compose_apps"}
+	testMode := map[string]string{PackageManagerTypeKey: "ostree+compose_apps", BootedKey: "0"}
+
+	// Not booted from OSTree, as on Debian: off even though register writes
+	// an "ostree+compose_apps" type.
+	if loadOSTreeConfig(t, ostreeType).OSTreeEnabled() {
+		t.Error("enabled on a host not booted from OSTree")
+	}
+	if !loadOSTreeConfig(t, testMode).OSTreeEnabled() {
+		t.Error("disabled in test mode")
+	}
+	checkErr(t, os.WriteFile(booted, nil, 0o644))
+	if !loadOSTreeConfig(t, ostreeType).OSTreeEnabled() {
+		t.Error("disabled on a host booted from OSTree")
+	}
+	if loadOSTreeConfig(t, appsType).OSTreeEnabled() {
+		t.Error("enabled with a pacman.type without ostree")
+	}
+	if loadOSTreeConfig(t, nil).OSTreeEnabled() {
+		t.Error("enabled with no pacman.type")
+	}
+}
+
+func TestOSTreeSettings(t *testing.T) {
+	cfg := loadOSTreeConfig(t, nil)
+	if cfg.GetSysrootPath() != "/" || cfg.GetOSName() != "" || cfg.OSTreeTestMode() {
+		t.Errorf("defaults: sysroot=%q os=%q test=%v", cfg.GetSysrootPath(), cfg.GetOSName(), cfg.OSTreeTestMode())
+	}
+	cfg = loadOSTreeConfig(t, map[string]string{SysrootKey: "/sysroot", OSNameKey: "lmp", BootedKey: "0"})
+	if cfg.GetSysrootPath() != "/sysroot" || cfg.GetOSName() != "lmp" || !cfg.OSTreeTestMode() {
+		t.Errorf("set: sysroot=%q os=%q test=%v", cfg.GetSysrootPath(), cfg.GetOSName(), cfg.OSTreeTestMode())
+	}
+}
