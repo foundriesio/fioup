@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +23,7 @@ import (
 	v1 "github.com/foundriesio/composeapp/pkg/compose/v1"
 	"github.com/foundriesio/fioconfig/sotatoml"
 	"github.com/foundriesio/fioconfig/transport"
+	"github.com/pelletier/go-toml"
 )
 
 type (
@@ -31,6 +34,8 @@ type (
 		storageWatermark uint64
 		reservedStorage  uint64
 		proxyProvider    *ProxyProvider
+		// rebootCommand is bootloader.reboot_command, or nil if no file sets it.
+		rebootCommand *string
 	}
 	// HttpClientFunc defines a function type for making HTTP requests via a proxy.
 	// It takes the method, URL, headers, and body as parameters and returns an HttpRes and an error.
@@ -59,6 +64,7 @@ const (
 	SysrootKey                      = "pacman.sysroot" // OSTree sysroot path
 	BootedKey                       = "pacman.booted"  // "0": not booted from the sysroot (test mode)
 	OSTreeServerKey                 = "pacman.ostree_server"
+	RebootCommandKey                = "bootloader.reboot_command"
 	RebootSentinelDirKey            = "bootloader.reboot_sentinel_dir"
 	RebootSentinelNameKey           = "bootloader.reboot_sentinel_name"
 
@@ -111,6 +117,9 @@ func NewConfig(tomlConfigPaths []string) (*Config, error) {
 	if cfg.tomlConfig, err = sotatoml.NewAppConfig(tomlConfigPaths); err != nil {
 		return nil, fmt.Errorf("config: failed to load TOML from paths %q: %w",
 			strings.Join(tomlConfigPaths, ", "), err)
+	}
+	if cfg.rebootCommand, err = lookupString(tomlConfigPaths, RebootCommandKey); err != nil {
+		return nil, fmt.Errorf("config: failed to read %q: %w", RebootCommandKey, err)
 	}
 	// Check mandatory fields in the TOML config
 	if !cfg.tomlConfig.Has(ServerBaseUrlKey) {
@@ -283,6 +292,61 @@ func (c *Config) GetOSTreeServer() string {
 		return s
 	}
 	return c.dgBaseURL.JoinPath("ostree").String()
+}
+
+// GetRebootCommand returns the command the daemon runs to reboot after an OS
+// deploy; an empty value means it never reboots. The default is /sbin/reboot,
+// or none in OSTree test mode, where the sysroot is not the booted system and
+// rebooting the host would prove nothing.
+func (c *Config) GetRebootCommand() string {
+	if c.rebootCommand != nil {
+		return *c.rebootCommand
+	}
+	if c.OSTreeTestMode() {
+		return ""
+	}
+	return "/sbin/reboot"
+}
+
+// lookupString returns the key's value in the highest-priority TOML file that
+// has the key, or nil if none does. An empty value counts, so a file can clear
+// what a lower-priority one sets: tomlConfig.Get skips empty values, and
+// tomlConfig.CombinedConfig replaces whole tables, not keys. A value that is
+// not a string counts as empty.
+func lookupString(paths []string, key string) (*string, error) {
+	// The same order as sotatoml's: by file name, the last one first; of two
+	// files with the same name, the one in the later path.
+	files := make(map[string]string)
+	for _, p := range paths {
+		st, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		if !st.IsDir() {
+			files[st.Name()] = p
+			continue
+		}
+		entries, err := os.ReadDir(p)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if strings.HasSuffix(e.Name(), ".toml") {
+				files[e.Name()] = filepath.Join(p, e.Name())
+			}
+		}
+	}
+	for _, name := range slices.Backward(slices.Sorted(maps.Keys(files))) {
+		tree, err := toml.LoadFile(files[name])
+		if err != nil {
+			return nil, fmt.Errorf("failed to load %s: %w", files[name], err)
+		}
+		if tree.Has(key) {
+			value, _ := tree.Get(key).(string)
+			return &value, nil
+		}
+	}
+	return nil, nil
 }
 
 // GetRebootSentinel returns the file that fioup creates when the device must
