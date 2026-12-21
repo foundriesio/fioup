@@ -58,6 +58,11 @@ const (
 	OSNameKey                       = "pacman.os"      // OSTree OS name; default: the booted deployment's
 	SysrootKey                      = "pacman.sysroot" // OSTree sysroot path
 	BootedKey                       = "pacman.booted"  // "0": not booted from the sysroot (test mode)
+	OSTreeServerKey                 = "pacman.ostree_server"
+
+	// OSUpdatesEnv turns on OS updates while they are being developed: set it
+	// to "1" to pull and deploy the target's OSTree commit.
+	OSUpdatesEnv = "FIOUP_EXPERIMENTAL_OS_UPDATES"
 
 	DefaultSysroot                  = "/"
 	StorageDefaultDir               = "/var/sota"
@@ -261,6 +266,21 @@ func (c *Config) OSTreeEnabled() bool {
 // booted one, and the booted deployment is simulated.
 func (c *Config) OSTreeTestMode() bool {
 	return c.tomlConfig.GetDefault(BootedKey, "1") == "0"
+}
+
+// OSUpdatesEnabled reports whether fioup updates the OS, not only the apps:
+// OSTree is enabled and FIOUP_EXPERIMENTAL_OS_UPDATES is "1".
+func (c *Config) OSUpdatesEnabled() bool {
+	return c.OSTreeEnabled() && os.Getenv(OSUpdatesEnv) == "1"
+}
+
+// GetOSTreeServer returns the base URL of the OSTree server, where fioup gets
+// the download URLs of the OS: pacman.ostree_server, or <tls.server>/ostree.
+func (c *Config) GetOSTreeServer() string {
+	if s := c.tomlConfig.GetDefault(OSTreeServerKey, ""); s != "" {
+		return s
+	}
+	return c.dgBaseURL.JoinPath("ostree").String()
 }
 
 // GetSysrootPath returns the OSTree sysroot path, "/" by default.

@@ -148,6 +148,33 @@ func (c *GatewayClient) UpdateHeaders(apps []string, targetID string) {
 	c.Headers[HeaderKeyTarget] = targetID
 }
 
+// OSTreeDownloadURL is a URL to pull OSTree objects from, with the bearer
+// token to send.
+type OSTreeDownloadURL struct {
+	URL         string `json:"download_url"`
+	AccessToken string `json:"access_token"`
+}
+
+// OSTreeDownloadURLs asks the OSTree server for the URLs to pull the OS from.
+func (c *GatewayClient) OSTreeDownloadURLs(ostreeServer string) ([]OSTreeDownloadURL, error) {
+	url := strings.TrimRight(ostreeServer, "/") + "/download-urls"
+	res, err := c.httpOperations.HttpDo(c.HttpClient, http.MethodPost, url, c.Headers, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get OSTree download URLs: %w", err)
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to get OSTree download URLs: HTTP_%d - %s", res.StatusCode, res)
+	}
+	var urls []OSTreeDownloadURL
+	if err := res.Json(&urls); err != nil {
+		return nil, fmt.Errorf("failed to parse OSTree download URLs: %w", err)
+	}
+	if len(urls) == 0 {
+		return nil, fmt.Errorf("no OSTree download URLs from %s", url)
+	}
+	return urls, nil
+}
+
 // SetOSTreeHash sets the booted OSTree commit that the client reports, in the
 // x-ats-ostreehash header and in the apps states.
 func (c *GatewayClient) SetOSTreeHash(hash string) {
