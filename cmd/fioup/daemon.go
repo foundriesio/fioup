@@ -236,7 +236,7 @@ func (u *updater) checkUpdates(ctx context.Context) (nowait bool, err error) {
 			// If cancelation was successful, proceed without waiting
 			nowait = true
 		}
-	} else if err != nil && errors.Is(err, state.ErrRebootRequired) {
+	} else if err != nil && (errors.Is(err, state.ErrRebootRequired) || errors.Is(err, state.ErrBootFwUpdatePending)) {
 		// Not an error, but kept: an e2e run-once exits with its code.
 		slog.Info("Waiting for a reboot to finish the OS update", "reason", err)
 		u.reboot()
