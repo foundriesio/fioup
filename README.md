@@ -34,5 +34,5 @@ GOOS=linux GOARCH=arm64 make
 
 ## License
 
-*fioup* is licensed under the [BSD 3-Clause Clear License](https://spdx.org/licenses/BSD-3-Clause-Clear.html).
+*fioup* is licensed under the [BSD 3-Clause License](https://spdx.org/licenses/BSD-3-Clause.html).
 See [LICENSE](LICENSE) for the full license text.

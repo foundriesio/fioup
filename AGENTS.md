@@ -38,7 +38,7 @@
 - Context Propagation: The update pipeline is `context.Context`-driven. Accept `ctx` as the first parameter of any function that does I/O, network calls, or long-running work, thread the caller's `ctx` through (never create a fresh `context.Background()` mid-call), and honor cancellation/deadlines.
 - Constructors: Structs or clients with specialized internal state requirements must be initialized via `New<ObjectName>(...)` functions rather than naked instantiation.
 - Testing: Prefer table-driven tests and the existing `stretchr/testify` (`assert`/`require`) helpers. Place tests next to the code under test (`*_test.go`); integration tests that need the mock gateway live in `test/integration/`.
-- Every source file carries the SPDX header used throughout the tree (`// SPDX-License-Identifier: BSD-3-Clause-Clear`).
+- Every source file carries the SPDX header used throughout the tree (`// SPDX-License-Identifier: BSD-3-Clause`).
 
 ## 6. Code Complexity & Size Rules
 These are authoring guidelines, not all linter-enforced. The only complexity gate in CI is `gocyclo` at its default threshold (cyclomatic complexity 30); line count and nesting depth are not machine-checked, so apply them by judgment.
