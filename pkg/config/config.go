@@ -48,6 +48,8 @@ const (
 	StorageDirKey                   = "storage.path"
 	StorageDBPathKey                = "storage.sqldb_path"
 	HardwareIDKey                   = "provision.primary_ecu_hardware_id"
+	PKCS11PinKey                    = "p11.pass"
+	P12PasswordKey                  = "provision.p12_password"
 	StorageUsageWatermark           = "pacman.storage_watermark" // percentage (20-99) of overall storage usable by apps
 	ReservedStorageKey              = "pacman.reserved_storage"  // absolute free space to keep reserved (e.g. "2GiB" or "500MB"); takes precedence over StorageUsageWatermark
 	ComposeAppsProxyKey             = "pacman.compose_apps_proxy"
@@ -188,6 +190,21 @@ func (c *Config) GetServerBaseURL() *url.URL {
 
 func (c *Config) TomlConfig() *sotatoml.AppConfig {
 	return c.tomlConfig
+}
+
+// ReportableToml returns the combined TOML configuration, with the PKCS#11 PIN
+// and the P12 password blanked: they must not leave the device.
+func (c *Config) ReportableToml() ([]byte, error) {
+	tree, err := c.tomlConfig.CombinedConfig()
+	if err != nil {
+		return nil, fmt.Errorf("unable to parse TOML files: %w", err)
+	}
+	for _, key := range []string{PKCS11PinKey, P12PasswordKey} {
+		if tree.Has(key) {
+			tree.Set(key, "")
+		}
+	}
+	return tree.Marshal()
 }
 
 func (c *Config) ComposeConfig() *compose.Config {
