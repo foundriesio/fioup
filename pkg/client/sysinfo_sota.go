@@ -12,6 +12,8 @@ import (
 	"github.com/foundriesio/fioconfig/sotatoml"
 )
 
+var secretSotaKeys = []string{"p11.pass", "provision.p12_password"}
+
 // uploadSotaToml uploads the *combined* sota TOML configuration IFF its changed.
 func (c *GatewayClient) uploadSotaToml() error {
 	if c.sotaToReport == nil {
@@ -41,6 +43,16 @@ func (c *GatewayClient) initSota(config *sotatoml.AppConfig) {
 	if err != nil {
 		slog.Error("Unable to parse TOML files. Will not publish to server", "error", err)
 		return
+	}
+
+	// The PKCS#11 PIN and the P12 password must not leave the device
+	for _, key := range secretSotaKeys {
+		if tree.Has(key) {
+			if err := tree.Delete(key); err != nil {
+				slog.Error("Unable to remove a secret from the TOML. Will not publish to server", "key", key, "error", err)
+				return
+			}
+		}
 	}
 
 	current, err := tree.Marshal()
