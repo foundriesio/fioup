@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-
-	"github.com/foundriesio/fioconfig/sotatoml"
 )
 
 // uploadSotaToml uploads the *combined* sota TOML configuration IFF its changed.
@@ -36,19 +34,7 @@ func (c *GatewayClient) uploadSotaToml() error {
 	return nil
 }
 
-func (c *GatewayClient) initSota(config *sotatoml.AppConfig) {
-	tree, err := config.CombinedConfig()
-	if err != nil {
-		slog.Error("Unable to parse TOML files. Will not publish to server", "error", err)
-		return
-	}
-
-	current, err := tree.Marshal()
-	if err != nil {
-		slog.Error("Unable to marshall TOML files. Will not publish to server", "error", err)
-		return
-	}
-
+func (c *GatewayClient) initSota(current []byte) {
 	reported, err := os.ReadFile(c.lastSotaFile)
 	if err == nil && bytes.Equal(reported, current) {
 		return

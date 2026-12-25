@@ -112,7 +112,9 @@ func NewGatewayClient(cfg *config.Config, apps []string, targetID string, option
 	}
 	gw.cleanupLastStateIfRequire(cfg)
 
-	gw.initSota(cfg.TomlConfig())
+	// ReportableToml cannot fail on files that NewConfig parsed; nil is never reported
+	toml, _ := cfg.ReportableToml()
+	gw.initSota(toml)
 	gw.initHwinfo()
 	gw.initAppStateReporter()
 	cfg.SetClientForProxy(func(method string, url string, headers map[string]string, data any) (*transport.HttpRes, error) {

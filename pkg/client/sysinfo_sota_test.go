@@ -35,7 +35,9 @@ compose_apps_root = "%s"
 	require.Nil(t, err)
 
 	gw := GatewayClient{}
-	gw.initSota(cfg.TomlConfig())
+	toml, err := cfg.ReportableToml()
+	require.Nil(t, err)
+	gw.initSota(toml)
 	require.NotNil(t, gw.sotaToReport)
 	gw.sotaToReport = nil
 	require.Nil(t, gw.uploadSotaToml())
