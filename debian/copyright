@@ -5,15 +5,15 @@ Upstream-Contact: support@foundries.io
 
 Files: *
 Copyright: 2025 Foundries.io
-License: BSD-3-clause-clear
+License: BSD-3-Clause
 
 Files: debian/*
 Copyright: 2025 Foundries Team <support@foundries.io>
-License: BSD-3-clause-clear
+License: BSD-3-Clause
 Comment: Debian packaging is licensed under the same terms as upstream
 
-License: BSD-3-clause-clear
-  The Clear BSD License
+License: BSD-3-Clause
+  BSD 3-Clause License
   .
   Copyright (c) 2025, Foundries.io
   .
@@ -30,9 +30,6 @@ License: BSD-3-clause-clear
   3. Neither the name of the copyright holder nor the names of its
      contributors may be used to endorse or promote products derived from
      this software without specific prior written permission.
-  .
-  NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY
-  THIS LICENSE.
   .
   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
   AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
