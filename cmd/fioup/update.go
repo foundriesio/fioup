@@ -69,6 +69,6 @@ func doUpdate(cmd *cobra.Command, opts *updateOptions) {
 }
 
 func addCommonOptions(cmd *cobra.Command, opts *commonOptions) {
-	cmd.Flags().BoolVar(&opts.enableTuf, "tuf", false, "Enable TUF metadata checking, instead of reading targets.json directly.")
+	cmd.Flags().BoolVar(&opts.enableTuf, "tuf", false, "Enable TUF metadata checking, instead of reading targets.json directly. Also enabled by pacman.use_tuf = \"1\" in sota.toml.")
 	_ = cmd.Flags().MarkHidden("tuf")
 }
