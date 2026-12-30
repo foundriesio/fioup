@@ -17,6 +17,7 @@ import (
 	"github.com/foundriesio/composeapp/pkg/compose"
 	"github.com/foundriesio/composeapp/pkg/update"
 	"github.com/foundriesio/fioup/internal/events"
+	"github.com/foundriesio/fioup/internal/osupdate"
 	"github.com/foundriesio/fioup/pkg/status"
 	"github.com/foundriesio/fioup/pkg/target"
 	"github.com/oklog/ulid/v2"
@@ -75,6 +76,13 @@ func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 		currentState := updateCtx.UpdateRunner.Status().State
 		if !currentState.IsOneOf(s.AllowedStates...) {
 			return fmt.Errorf("%w: cannot %s current update if it is in state %q", ErrInvalidActionForState, s.Action, currentState)
+		}
+	}
+
+	if updateCtx.Sysroot != nil {
+		// Bring the OS phase in line with the sysroot before using it.
+		if updateCtx.OSUpdate, err = osupdate.Reconcile(ctx, updateCtx.Config.GetDBPath(), updateCtx.Sysroot); err != nil {
+			return fmt.Errorf("failed to reconcile the OS update state: %w", err)
 		}
 	}
 
@@ -328,7 +336,16 @@ func (u *UpdateContext) getAndSetCurrentTarget() error {
 		" trying to compose it from the last successful update")
 	// Try to compose target from the last successful update info
 	if target, err := getTargetOutOfUpdate(lastUpdate); err == nil {
+		if u.BootedHash != "" {
+			// The OS record of the update keeps the target's commit.
+			if r, err := osupdate.Get(u.Config.GetDBPath(), lastUpdate.ID); err == nil {
+				target.OSTreeHash = r.ToHash
+			} else {
+				slog.Debug("no OS record for the last successful update", "update_id", lastUpdate.ID, "error", err)
+			}
+		}
 		u.FromTarget = *target
+		u.warnIfOSDiffers()
 		return nil
 	} else {
 		return fmt.Errorf("failed to compose current target from last successful update: %w", err)
