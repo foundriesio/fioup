@@ -326,9 +326,6 @@ def clear_callbacks_log():
 
 # TODO: verify additional callback variables
 def verify_callback(expected_calls: List[Tuple[str, str]]):
-    # fioup does not invoke callbacks
-    if use_fioup:
-        return
     logger.info(f"  Verifying callbacks")
     calls: List[Tuple[str, str]] = []
     if os.path.isfile(callback_log_path):
@@ -338,6 +335,14 @@ def verify_callback(expected_calls: List[Tuple[str, str]]):
                 calls.append((j["MESSAGE"], j["RESULT"]))
         clear_callbacks_log()
     assert expected_calls == calls
+
+def verify_full_update_callbacks(install_result: str = "OK"):
+    # All steps of an update, done by a single fioup command
+    verify_callback([
+        ("check-for-update-pre", ""), ("check-for-update-post", "OK"),
+        ("download-pre", ""), ("download-post", "OK"),
+        ("install-pre", ""), ("install-post", install_result)
+        ])
 
 def aklite_current_version():
     if use_fioup:
@@ -594,12 +599,9 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
         cp = invoke_aklite(['run'])
 
         if target.run_rollback:
-            verify_callback([
-                ("install-final-pre", ""), ("install-post", "FAILED"),
-                ("install-pre", ""), ("install-post", "OK")
-            ])
             if use_fioup:
                 assert cp.returncode == ReturnCodes.StartFailed, cp.stdout.decode("utf-8")
+                verify_callback([("install-final-pre", ""), ("install-post", "FAILED")])
                 # fioup has the same correlation id for fetch and install operations
                 verify_events(target.actual_version, {
                     ('EcuDownloadStarted', None),
@@ -611,6 +613,7 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
                 # fioup CLI does not perform auto rollback. Run update --sync-current manually instead
                 cp = invoke_aklite(['update', '--sync-current'])
                 assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
+                verify_full_update_callbacks()
                 verify_events(final_target.actual_version, {
                     ('EcuDownloadStarted', None),
                     ('EcuDownloadCompleted', True),
@@ -620,6 +623,10 @@ def install_with_separate_steps(target: Target, explicit_version: bool = True, d
                 }, False)
             else:
                 assert cp.returncode == ReturnCodes.InstallRollbackOk, cp.stdout.decode("utf-8")
+                verify_callback([
+                    ("install-final-pre", ""), ("install-post", "FAILED"),
+                    ("install-pre", ""), ("install-post", "OK")
+                ])
                 verify_events(target.actual_version, {
                     ('EcuInstallationStarted', None),
                     ('EcuInstallationApplied', None),
@@ -813,14 +820,9 @@ def install_with_single_step(target: Target, explicit_version: bool = True, do_r
 
     else:  # !install_rollback && !requires_reboot && !delay_app_install
         if target.run_rollback:
-            verify_callback([
-                ("check-for-update-pre", ""), ("check-for-update-post", "OK"),
-                ("download-pre", ""), ("download-post", "OK"),
-                ("install-pre", ""), ("install-post", "FAILED"),
-                ("install-pre", ""), ("install-post", "OK")
-                ])
             if use_fioup:
                 assert cp.returncode == ReturnCodes.StartFailed, cp.stdout.decode("utf-8")
+                verify_full_update_callbacks("FAILED")
                 verify_events(target.actual_version, {
                     ('EcuDownloadStarted', None),
                     ('EcuDownloadCompleted', True),
@@ -830,6 +832,7 @@ def install_with_single_step(target: Target, explicit_version: bool = True, do_r
                 # fioup CLI does not perform auto rollback. Run update --sync-current manually instead
                 cp = invoke_aklite(['update', '--sync-current'])
                 assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
+                verify_full_update_callbacks()
                 verify_events(final_target.actual_version, {
                     ('EcuDownloadStarted', None),
                     ('EcuDownloadCompleted', True),
@@ -839,6 +842,12 @@ def install_with_single_step(target: Target, explicit_version: bool = True, do_r
                 }, False)
             else:
                 assert cp.returncode == ReturnCodes.InstallRollbackOk, cp.stdout.decode("utf-8")
+                verify_callback([
+                    ("check-for-update-pre", ""), ("check-for-update-post", "OK"),
+                    ("download-pre", ""), ("download-post", "OK"),
+                    ("install-pre", ""), ("install-post", "FAILED"),
+                    ("install-pre", ""), ("install-post", "OK")
+                    ])
                 verify_events(final_target.actual_version, {
                     ('EcuInstallationStarted', None),
                     ('EcuInstallationCompleted', True),
@@ -1274,6 +1283,7 @@ def test_fioup_daemon():
             # No explicit rollback is actually performed, just an apps sync update of the current target after
             #  giving up on trying the new target.
             assert cp.returncode == ReturnCodes.StartFailed, cp.stdout.decode("utf-8")
+            verify_full_update_callbacks("FAILED")
             assert aklite_current_version() == last_installed_version
             # Try to update to latest (bad) target 2 more times. Total attempts before giving up is 3
             for i in range(2):
@@ -1281,6 +1291,7 @@ def test_fioup_daemon():
                 min_events_time = datetime.now(timezone.utc)
                 cp = invoke_aklite(["daemon"])
                 assert cp.returncode == ReturnCodes.StartFailed, cp.stdout.decode("utf-8")
+                verify_full_update_callbacks("FAILED")
                 verify_events(target.actual_version, {
                         ('EcuDownloadStarted', None),
                         ('EcuDownloadCompleted', True),
@@ -1295,6 +1306,7 @@ def test_fioup_daemon():
             logger.info(f"No more attempts to target {target.actual_version} should be performed. Trying to sync current target {last_installed_version}")
             cp = invoke_aklite(["daemon"])
             assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
+            verify_full_update_callbacks()
             verify_events(last_installed_version, {
                     ('EcuDownloadStarted', None),
                     ('EcuDownloadCompleted', True),
@@ -1311,6 +1323,7 @@ def test_fioup_daemon():
             cp = invoke_aklite(["daemon"])
             # If no update is required, daemon --run-once currently returns an error, "selected target is already running"
             assert cp.returncode == ReturnCodes.CheckNoUpdate, cp.stdout.decode("utf-8")
+            verify_callback([("check-for-update-pre", ""), ("check-for-update-post", "OK")])
             verify_events(0, set(), False, min_events_time)
             assert aklite_current_version() == last_installed_version
             # restore originally running apps
@@ -1318,6 +1331,7 @@ def test_fioup_daemon():
 
         else:
             assert cp.returncode == ReturnCodes.Ok, cp.stdout.decode("utf-8")
+            verify_full_update_callbacks()
             assert aklite_current_version() == target.actual_version
             verify_events(target.actual_version, {
                     ('EcuDownloadStarted', None),
@@ -1333,6 +1347,7 @@ def test_fioup_daemon():
                 set_device_apps(custom_apps_list)
                 logger.info(f"Testing apps list: {custom_apps_list}")
                 cp = invoke_aklite(["daemon"])
+                verify_full_update_callbacks()
                 assert aklite_current_version() == target.actual_version
                 verify_events(target.actual_version, {
                         ('EcuDownloadStarted', None),
