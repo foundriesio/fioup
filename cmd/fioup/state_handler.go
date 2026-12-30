@@ -24,7 +24,7 @@ func preStateHandler(state api.StateName, u *api.UpdateInfo) {
 			fmt.Printf("done at %s; ", u.InitializedAt.UTC().Format(time.TimeOnly))
 		}
 	case "Fetching":
-		if u.Size.Bytes == 0 {
+		if u.Size.Bytes == 0 && u.OSHash == "" {
 			fmt.Printf("nothing to fetch; ")
 		} else if !u.FetchedAt.IsZero() {
 			fmt.Printf("done at %s; fetched %s, %d blobs",
@@ -47,14 +47,18 @@ func postStateHandler(state api.StateName, u *api.UpdateInfo) {
 			u.FromTarget.Version, strings.Join(u.FromTarget.AppNames(), ","),
 			u.ToTarget.Version, strings.Join(u.ToTarget.AppNames(), ","))
 	case "Initializing":
-		fmt.Printf("fetch size: %s, %d blobs; add: [%s], remove: [%s], sync: [%s], update: [%s]\n",
+		fmt.Printf("fetch size: %s, %d blobs; add: [%s], remove: [%s], sync: [%s], update: [%s]",
 			compose.FormatBytesInt64(u.Size.Bytes), u.Size.Blobs,
 			strings.Join(u.AppDiff.Add.Names(), ","),
 			strings.Join(u.AppDiff.Remove.Names(), ","),
 			strings.Join(u.AppDiff.Sync.Names(), ","),
 			strings.Join(u.AppDiff.Update.Names(), ","))
+		if u.OSHash != "" {
+			fmt.Printf("; os: %s -> %s", shortHash(u.BootedHash), shortHash(u.OSHash))
+		}
+		fmt.Println()
 	case "Fetching":
-		if u.Size.Bytes == 0 {
+		if u.Size.Bytes == 0 && u.OSHash == "" {
 			fmt.Print("done\n")
 		} else {
 			fmt.Println()

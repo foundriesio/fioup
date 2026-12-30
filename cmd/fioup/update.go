@@ -62,6 +62,7 @@ func doUpdate(cmd *cobra.Command, opts *updateOptions) {
 			api.WithForceUpdate(true),
 			api.WithSyncCurrent(opts.syncCurrent),
 			api.WithFetchProgressHandler(update.GetFetchProgressPrinter(update.WithIndentation(8))),
+			api.WithOSFetchProgressHandler(osProgressPrinter(8)),
 			api.WithInstallProgressHandler(update.GetInstallProgressPrinter(update.WithIndentation(8))),
 			api.WithStartProgressHandler(appStartHandler),
 			api.WithFetchWorkers(opts.workers),

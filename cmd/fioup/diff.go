@@ -69,6 +69,10 @@ func doDiff(cmd *cobra.Command, opts *diffOptions) {
 	fmt.Printf("  On wire size: %s\n", compose.FormatBytesInt64(diff.WireSize))
 	fmt.Printf("  On disk size: %s\n", compose.FormatBytesInt64(diff.DiskSize))
 	fmt.Printf("  Blob count:   %d\n", diff.BlobCount())
+	if change := osChange(*diff.FromTarget, *diff.ToTarget); change != "" {
+		// The sizes above are the apps'.
+		fmt.Printf("  OS update:    %s (not in the sizes above)\n", change)
+	}
 	if opts.blobs {
 		fmt.Println("  Blobs:")
 		for baseURL, b := range diff.Blobs {

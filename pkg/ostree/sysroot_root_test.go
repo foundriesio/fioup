@@ -96,3 +96,69 @@ func TestRealSysroot(t *testing.T) {
 		t.Errorf("HasCommit(missing) = %v, %v", ok, err)
 	}
 }
+
+// TestRealPull pulls a commit from an archive repo into the sysroot's bare
+// repo, checks it with ostree fsck, deploys it, and sets and deletes the ref.
+func TestRealPull(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to write a bare repo")
+	}
+	if _, err := exec.LookPath("ostree"); err != nil {
+		t.Skip("needs the ostree command")
+	}
+	ctx := context.Background()
+	root := t.TempDir()
+	run(t, "ostree", "admin", "init-fs", "--modern", root)
+	run(t, "ostree", "admin", "os-init", "--sysroot="+root, "lmp")
+	t.Cleanup(func() {
+		_ = exec.Command("ostree", "admin", "undeploy", "--sysroot="+root, "0").Run()
+	})
+	src := filepath.Join(t.TempDir(), "src")
+	run(t, "ostree", "init", "--mode=archive", "--repo="+src)
+	hash := commitTree(t, src, "a")
+	s := New(root, true)
+
+	if ok, err := s.HasCommit(hash); err != nil || ok {
+		t.Fatalf("HasCommit before the pull = %v, %v", ok, err)
+	}
+	remotes := []Remote{
+		{URL: "file://" + filepath.Join(t.TempDir(), "missing")},
+		{URL: "file://" + src},
+	}
+	var progress int
+	if err := s.Pull(ctx, hash, remotes, func(PullProgress) { progress++ }); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.HasCommit(hash); err != nil || !ok {
+		t.Fatalf("HasCommit after the pull = %v, %v", ok, err)
+	}
+	if progress == 0 {
+		t.Error("no progress reported")
+	}
+	run(t, "ostree", "fsck", "--repo="+s.RepoPath())
+
+	if err := s.SetRef(ctx, PendingRef, hash); err != nil {
+		t.Fatal(err)
+	}
+	// Setting it again replaces it.
+	if err := s.SetRef(ctx, PendingRef, hash); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, "ostree", "rev-parse", "--repo="+s.RepoPath(), PendingRef); got != hash {
+		t.Errorf("ref: got %s, want %s", got, hash)
+	}
+	run(t, "ostree", "admin", "deploy", "--sysroot="+root, "--os=lmp", hash)
+	for i := 0; i < 2; i++ {
+		if err := s.DeleteRef(ctx, PendingRef); err != nil {
+			t.Fatalf("DeleteRef %d: %v", i, err)
+		}
+	}
+	if out := run(t, "ostree", "refs", "--repo="+s.RepoPath()); strings.Contains(out, PendingRef) {
+		t.Errorf("ref left after DeleteRef: %s", out)
+	}
+
+	// Pulling a commit the remotes don't have fails.
+	if err := s.Pull(ctx, strings.Repeat("0", 64), remotes, nil); err == nil {
+		t.Error("pull of a missing commit succeeded")
+	}
+}
