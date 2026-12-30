@@ -91,8 +91,9 @@ func (sm *UpdateRunner) Run(ctx context.Context, cfg *config.Config) error {
 		sm.ctx.Sysroot = ostree.NewFromConfig(cfg)
 	}
 	if sm.ctx.Bootloader == nil {
-		sm.ctx.Bootloader = bootloader.None()
+		sm.ctx.Bootloader = bootloader.FromConfig(cfg)
 	}
+	state.ConfirmBoot(ctx, cfg, sm.ctx.Sysroot, sm.ctx.Bootloader)
 	if sm.ctx.Sysroot != nil {
 		if booted, err := sm.ctx.Sysroot.Booted(ctx); err == nil {
 			sm.ctx.BootedHash = booted.Hash

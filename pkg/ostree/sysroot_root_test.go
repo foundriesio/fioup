@@ -5,6 +5,8 @@ package ostree
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +38,29 @@ func commitTree(t *testing.T, repo, subject string) string {
 		}
 	}
 	return run(t, "ostree", "commit", "--repo="+repo, "--branch=lmp", "--subject="+subject, "--tree=dir="+tree)
+}
+
+// TestRealReadFile reads files of a commit, as rollback protection reads the
+// target's boot firmware version before the deploy.
+func TestRealReadFile(t *testing.T) {
+	if _, err := exec.LookPath("ostree"); err != nil {
+		t.Skip("needs the ostree command")
+	}
+	root := t.TempDir()
+	repo := filepath.Join(root, "ostree", "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, "ostree", "init", "--repo="+repo, "--mode=bare-user-only")
+	hash := commitTree(t, repo, "a")
+	s := New(root, "", true)
+	data, err := s.ReadFile(context.Background(), hash, "/usr/etc/os-release")
+	if err != nil || !strings.Contains(string(data), "VERSION_ID=a") {
+		t.Fatalf("got %q, %v", data, err)
+	}
+	if _, err := s.ReadFile(context.Background(), hash, "/usr/lib/firmware/version.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing file: got %v, want fs.ErrNotExist", err)
+	}
 }
 
 // TestRealSysroot runs the real ostree on a sysroot that is not the booted
