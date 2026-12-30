@@ -21,6 +21,9 @@ type (
 		ID      string `json:"id"`
 		Version int    `json:"version"`
 		Apps    []App  `json:"apps"`
+		// Custom is the target's metadata, or nil for a target that is not in
+		// the targets list, such as one composed from an update.
+		Custom *Custom `json:"-"`
 	}
 	Targets []Target
 
@@ -42,6 +45,11 @@ type (
 		} `json:"docker_compose_apps"`
 		Arch       string   `json:"arch"`
 		HardwareID []string `json:"hardwareIds"`
+		Tags       []string `json:"tags"`
+
+		ContainersSHA          string `json:"containers-sha"`
+		LmpManifestSHA         string `json:"lmp-manifest-sha"`
+		SubscriberOverridesSHA string `json:"meta-subscriber-overrides-sha"`
 	}
 )
 

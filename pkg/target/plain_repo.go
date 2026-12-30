@@ -147,6 +147,7 @@ func (r *plainRepo) loadTargets(targetsData []byte) error {
 				ID:      targetName,
 				Version: version,
 				Apps:    apps,
+				Custom:  &targetValue.Custom,
 			})
 		}
 	}
