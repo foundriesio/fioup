@@ -33,6 +33,10 @@ func (s *Start) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 		return fmt.Errorf("cannot start or complete update in state %s", currentState.String())
 	}
 	if currentState.IsOneOf(update.StateInstalled, update.StateStarting) {
+		if !updateCtx.installStarted {
+			// Finishing an install done by an earlier run
+			updateCtx.runCallback(ctx, CallbackInstallFinalPre, "")
+		}
 		err = updateCtx.UpdateRunner.Start(ctx, compose.WithStartProgressHandler(s.ProgressHandler))
 	}
 	if err == nil {
@@ -51,6 +55,7 @@ func (s *Start) Execute(ctx context.Context, updateCtx *UpdateContext) error {
 	if err := updateCtx.getAndSetStorageUsageInfo(); err != nil {
 		slog.Debug("failed to get storage usage info after fetch", "error", err)
 	}
+	updateCtx.runCallback(ctx, CallbackInstallPost, callbackResult(err))
 	updateCtx.SendEvent(events.InstallationCompleted, err)
 	return err
 }
