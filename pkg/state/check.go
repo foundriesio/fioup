@@ -51,6 +51,23 @@ var (
 
 func (s *Check) Name() ActionName { return "Checking" }
 func (s *Check) Execute(ctx context.Context, updateCtx *UpdateContext) error {
+	if !s.UpdateTargets {
+		return s.execute(ctx, updateCtx)
+	}
+	if err := updateCtx.runPreCallback(ctx, CallbackCheckPre); err != nil {
+		return err
+	}
+	err := s.execute(ctx, updateCtx)
+	result := CallbackResultOK
+	// A newer version that replaces the ongoing update is no failure: the daemon goes on to it
+	if err != nil && !errors.Is(err, ErrCheckNoUpdate) && !errors.Is(err, ErrNewerVersionIsAvailable) {
+		result = CallbackResultFailed + ": " + err.Error()
+	}
+	updateCtx.runCallback(ctx, CallbackCheckPost, result)
+	return err
+}
+
+func (s *Check) execute(ctx context.Context, updateCtx *UpdateContext) error {
 	var err error
 	// Set a flag to indicate if the update is forced, which will be used in later stages to determine if certain checks should be skipped
 	updateCtx.IsForcedUpdate = s.Force
