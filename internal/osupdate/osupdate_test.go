@@ -86,6 +86,10 @@ func TestQueries(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "u4", cur.UpdateID)
 
+	first, err := First(db)
+	require.NoError(t, err)
+	require.Equal(t, "u1", first.UpdateID)
+
 	byHash, err := ByHash(db, hashB)
 	require.NoError(t, err)
 	require.Equal(t, "u4", byHash.UpdateID)
@@ -97,6 +101,34 @@ func TestQueries(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, want, bad, target)
 	}
+}
+
+func TestCountFailed(t *testing.T) {
+	db := newDB(t)
+	count := func(want int) {
+		t.Helper()
+		got, err := CountFailed(db, "t-2")
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	}
+	insert := func(id, target string, phase Phase) {
+		r := New(db, id, target, 2, hashA, hashB)
+		require.NoError(t, r.Insert())
+		r.Phase = phase
+		require.NoError(t, r.Save())
+	}
+	count(0)
+	insert("u1", "t-2", PhaseFailed)
+	insert("u2", "t-2", PhaseFailed)
+	insert("u3", "t-3", PhaseFailed)
+	insert("u4", "t-2", PhaseCanceled)
+	count(2)
+	insert("u5", "t-3", PhaseBooted)
+	count(2)
+	insert("u6", "t-2", PhaseBooted)
+	count(0)
+	insert("u7", "t-2", PhaseFailed)
+	count(1)
 }
 
 func TestReconcileTable(t *testing.T) {

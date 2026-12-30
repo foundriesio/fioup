@@ -35,6 +35,8 @@ server = "https://updates.example.com"
 reset_apps_root = "` + dir + `"
 compose_apps_root = "` + dir + `"
 ` + strings.Join(pacman, "\n") + `
+[bootloader]
+reboot_sentinel_dir = "` + dir + `/session"
 [storage]
 path = "` + dir + `"
 `
@@ -42,7 +44,7 @@ path = "` + dir + `"
 	cfg, err := config.NewConfig([]string{filepath.Join(dir, "sota.toml")})
 	require.NoError(t, err)
 	require.NoError(t, osupdate.CreateTable(cfg.GetDBPath()))
-	return &UpdateContext{Config: cfg, Sysroot: ostree.New(dir, true)}
+	return &UpdateContext{Config: cfg, Sysroot: ostree.New(dir, "", true)}
 }
 
 func TestInit_OSUpdateRecord(t *testing.T) {

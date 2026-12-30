@@ -202,6 +202,12 @@ func (u *updater) checkUpdates(ctx context.Context) (nowait bool, err error) {
 			// If cancelation was successful, proceed without waiting
 			nowait = true
 		}
+	} else if err != nil && errors.Is(err, state.ErrRebootRequired) {
+		// Not an error, but kept: an e2e run-once exits with its code.
+		slog.Info("Waiting for a reboot to finish the OS update", "reason", err)
+	} else if err != nil && errors.Is(err, state.ErrOSRolledBack) {
+		slog.Warn("The OS update rolled back; syncing the current target", "error", err)
+		nowait = true
 	} else if err != nil && errors.Is(err, state.ErrStartFailed) {
 		slog.Info("Error starting updated target", "error", err)
 		// Retry installation, or do a sync update, without waiting

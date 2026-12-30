@@ -52,7 +52,7 @@ func TestRealSysroot(t *testing.T) {
 	repo := filepath.Join(root, "ostree", "repo")
 	run(t, "ostree", "admin", "init-fs", "--modern", root)
 	run(t, "ostree", "admin", "os-init", "--sysroot="+root, "lmp")
-	s := New(root, true)
+	s := New(root, "", true)
 
 	if d, err := s.Deployments(ctx); err != nil || len(d) != 0 {
 		t.Fatalf("empty sysroot: got %+v, %v", d, err)
@@ -64,9 +64,17 @@ func TestRealSysroot(t *testing.T) {
 		_ = exec.Command("ostree", "admin", "undeploy", "--sysroot="+root, "0").Run()
 	})
 	hashA := commitTree(t, repo, "a")
-	run(t, "ostree", "admin", "deploy", "--sysroot="+root, "--os=lmp", hashA)
+	if err := s.Deploy(ctx, hashA); err != nil {
+		t.Fatal(err)
+	}
+	// Booted in hashA, as on a device.
+	if err := os.WriteFile(filepath.Join(root, BootedHashFile), []byte(hashA), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	hashB := commitTree(t, repo, "b")
-	run(t, "ostree", "admin", "deploy", "--sysroot="+root, "--os=lmp", "--retain", hashB)
+	if err := s.Deploy(ctx, hashB); err != nil {
+		t.Fatal(err)
+	}
 
 	deployments, err := s.Deployments(ctx)
 	if err != nil {
@@ -77,10 +85,6 @@ func TestRealSysroot(t *testing.T) {
 		t.Fatalf("deployments: got %+v, want %s then %s", deployments, hashB, hashA)
 	}
 
-	// Simulate being booted in hashA, with hashB deployed for the next boot.
-	if err := os.WriteFile(filepath.Join(root, BootedHashFile), []byte(hashA), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	if booted, err := s.Booted(ctx); err != nil || booted.Hash != hashA {
 		t.Errorf("booted: got %+v, %v; want %s", booted, err, hashA)
 	}
@@ -94,6 +98,36 @@ func TestRealSysroot(t *testing.T) {
 	}
 	if ok, err := s.HasCommit(strings.Repeat("0", 64)); err != nil || ok {
 		t.Errorf("HasCommit(missing) = %v, %v", ok, err)
+	}
+
+	checkUndeploy(t, ctx, s, hashA, hashB)
+}
+
+// checkUndeploy checks the deployment of hashB, pending while hashA is booted,
+// then undeploys both: only hashB goes.
+func checkUndeploy(t *testing.T, ctx context.Context, s Sysroot, hashA, hashB string) {
+	t.Helper()
+	dir, err := s.DeploymentDir(ctx, hashB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "usr/etc/os-release")); err != nil || !strings.Contains(string(b), "VERSION_ID=b") {
+		t.Errorf("deployment dir %s: %q, %v", dir, b, err)
+	}
+
+	// Undeploying the booted commit does nothing; the pending one goes.
+	if err := s.Undeploy(ctx, hashA); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Undeploy(ctx, hashB); err != nil {
+		t.Fatal(err)
+	}
+	deployments, err := s.Deployments(ctx)
+	if err != nil || len(deployments) != 1 || deployments[0].Hash != hashA {
+		t.Errorf("after undeploy: got %+v, %v; want only %s", deployments, err, hashA)
+	}
+	if pending, err := s.Pending(ctx); err != nil || pending != nil {
+		t.Errorf("pending after undeploy: got %+v, %v", pending, err)
 	}
 }
 
@@ -116,7 +150,7 @@ func TestRealPull(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "src")
 	run(t, "ostree", "init", "--mode=archive", "--repo="+src)
 	hash := commitTree(t, src, "a")
-	s := New(root, true)
+	s := New(root, "", true)
 
 	if ok, err := s.HasCommit(hash); err != nil || ok {
 		t.Fatalf("HasCommit before the pull = %v, %v", ok, err)
