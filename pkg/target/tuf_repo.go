@@ -136,6 +136,7 @@ func (r *tufRepo) loadTargets() error {
 				ID:      id,
 				Version: version,
 				Apps:    apps,
+				Custom:  &targetDetails,
 			})
 		}
 	}
