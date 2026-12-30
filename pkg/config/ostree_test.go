@@ -4,6 +4,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -117,5 +118,77 @@ func TestGetOSTreeServer(t *testing.T) {
 	cfg := loadOSTreeConfig(t, map[string]string{OSTreeServerKey: "file:///var/ostree-repo"})
 	if s := cfg.GetOSTreeServer(); s != "file:///var/ostree-repo" {
 		t.Errorf("set: got %q", s)
+	}
+}
+
+func TestGetRebootCommand(t *testing.T) {
+	if c := loadOSTreeConfig(t, nil).GetRebootCommand(); c != "/sbin/reboot" {
+		t.Errorf("default: got %q", c)
+	}
+	if c := loadOSTreeConfig(t, map[string]string{RebootCommandKey: ""}).GetRebootCommand(); c != "" {
+		t.Errorf("empty: got %q, want no command", c)
+	}
+	if c := loadOSTreeConfig(t, map[string]string{RebootCommandKey: "systemctl reboot"}).GetRebootCommand(); c != "systemctl reboot" {
+		t.Errorf("set: got %q", c)
+	}
+	// Test mode never reboots the host unless the config says how.
+	if c := loadOSTreeConfig(t, map[string]string{BootedKey: "0"}).GetRebootCommand(); c != "" {
+		t.Errorf("test mode: got %q, want no command", c)
+	}
+	cfg := loadOSTreeConfig(t, map[string]string{BootedKey: "0", RebootCommandKey: "simulate-reboot"})
+	if c := cfg.GetRebootCommand(); c != "simulate-reboot" {
+		t.Errorf("test mode, set: got %q", c)
+	}
+}
+
+// TestGetRebootCommandOverride: the highest-priority file that has the key
+// decides, also with an empty value, which means never reboot.
+func TestGetRebootCommandOverride(t *testing.T) {
+	const base = "[tls]\nserver = \"https://updates.example.com\"\n"
+	set := func(value string) string { return "[bootloader]\nreboot_command = " + value + "\n" }
+	other := "[bootloader]\nreboot_sentinel_name = \"x\"\n"
+	for _, tc := range []struct {
+		name string
+		// files in the vendor directory, then in the device's one
+		vendor, device map[string]string
+		want           string
+	}{
+		{"not set", nil, map[string]string{"sota.toml": base}, "/sbin/reboot"},
+		{"cleared by a higher file", nil,
+			map[string]string{"sota.toml": base + set(`"/lower"`), "z-50.toml": set(`""`)}, ""},
+		{"set again by a higher file", nil,
+			map[string]string{"sota.toml": base + set(`""`), "z-50.toml": set(`"/higher"`)}, "/higher"},
+		{"higher file with other keys of the table", nil,
+			map[string]string{"sota.toml": base + set(`""`), "z-50.toml": other}, ""},
+		{"cleared in the middle", nil,
+			map[string]string{"sota.toml": base + set(`"/lower"`), "z-50.toml": set(`""`), "z-60.toml": other}, ""},
+		{"priority goes by name, not directory",
+			map[string]string{"z-90.toml": set(`""`)}, map[string]string{"sota.toml": base + set(`"/lower"`)}, ""},
+		{"same name, later directory",
+			map[string]string{"z-90.toml": set(`"/vendor"`)},
+			map[string]string{"sota.toml": base, "z-90.toml": set(`""`)}, ""},
+		{"not a string", nil,
+			map[string]string{"sota.toml": base + set(`"/lower"`), "z-50.toml": set("false")}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var dirs []string
+			for _, files := range []map[string]string{tc.vendor, tc.device} {
+				dir := t.TempDir()
+				for name, content := range files {
+					checkErr(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+				}
+				dirs = append(dirs, dir)
+			}
+			// The storage and app paths are in a file of their own, given by path.
+			storage := filepath.Join(t.TempDir(), "a-storage.toml")
+			checkErr(t, os.WriteFile(storage, []byte(fmt.Sprintf(
+				"[storage]\npath = %q\n[pacman]\nreset_apps_root = %q\ncompose_apps_root = %q\n",
+				dirs[0], dirs[0], dirs[0])), 0o644))
+			cfg, err := NewConfig(append(dirs, storage))
+			checkErr(t, err)
+			if got := cfg.GetRebootCommand(); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
